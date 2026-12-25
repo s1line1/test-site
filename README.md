@@ -31,8 +31,9 @@ pnpm build
 pnpm preview
 ```
 
-The build uses relative asset paths, so the same output works at a GitHub
-Pages project path such as `/test-site/`.
+The build writes the production site to `docs/` and uses relative asset
+paths, so the same output works at a GitHub Pages project path such as
+`/test-site/`.
 
 ## Verify
 
@@ -115,6 +116,7 @@ src/
 scripts/         read-only source scan and provenance verification
 tests/unit/      Vitest content, Mermaid, and component checks
 tests/e2e/       Playwright + axe checks (desktop and mobile)
+docs/            committed production build published by GitHub Pages
 ```
 
 Interaction principles used by the site:
@@ -132,12 +134,15 @@ Interaction principles used by the site:
 
 ## Deployment
 
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds and
-publishes `dist/` with the official GitHub Pages Actions. In repository
-settings, set **Pages → Build and deployment → Source** to **GitHub Actions**
-once. The workflow has no secrets and uses the `github-pages` environment.
-`.github/workflows/ci.yml` runs typecheck, lint, unit tests, build, and
-Playwright on pushes and pull requests.
+The production build is committed in `docs/`. GitHub Pages publishes that
+folder from the `main` branch:
+
+**Settings → Pages → Build and deployment → Source → Deploy from a branch →
+`main` / `/docs`.**
+
+The build is relative-path and includes a `.nojekyll` file. No GitHub Actions
+workflow or Actions minutes are required. After changing the site, run
+`pnpm build`, then commit both the source and the regenerated `docs/` folder.
 
 The visual reference for the long-form technical narrative is
 [tensa](https://tyrchen.github.io/tensa/); the page content, diagrams, and

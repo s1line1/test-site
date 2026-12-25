@@ -15,6 +15,7 @@ export default defineConfig({
     target: "es2022",
     cssCodeSplit: true,
     sourcemap: false,
+    outDir: "docs",
     chunkSizeWarningLimit: 800,
   },
   test: {

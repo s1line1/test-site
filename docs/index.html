@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="agent-claude-code-rust 源码解读：单进程 Agent runtime 的调度、事件溯源、工具审批、协作、恢复与 Plan 门禁。"
+    />
+    <meta name="theme-color" content="#f2eee4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111713" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://s1line1.github.io/test-site/" />
+    <meta property="og:title" content="每一步，都留在案上。 — agent-claude-code-rust 源码解读" />
+    <meta
+      property="og:description"
+      content="沿着一次 Turn，看清一个 Rust Agent runtime 如何思考、调用工具、等待决定、协作与恢复。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://s1line1.github.io/test-site/" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>每一步，都留在案上。 — agent-claude-code-rust 源码解读</title>
+    <script>
+      try {
+        var t = localStorage.getItem("agentcc-notes-theme") || "system";
+        var d = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", d);
+        document.documentElement.style.colorScheme = d ? "dark" : "light";
+      } catch (_) {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-DQ4bPGyO.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DLqtBhBp.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <main style="max-width: 720px; margin: 64px auto; padding: 0 24px; font: 16px/1.75 system-ui">
+        <h1>agent-claude-code-rust · 源码解读</h1>
+        <p>
+          这是一个需要 JavaScript 的交互式源码解读站。核心结论：调度由确定性代码完成；Task 是执行与恢复单位；JSONL 是状态权威；
+          SQLite 只保存元数据、租约与去重索引；Bash 调用必须经人工审批；恢复只重建状态，不会自动重放副作用。
+        </p>
+      </main>
+    </noscript>
+  </body>
+</html>
