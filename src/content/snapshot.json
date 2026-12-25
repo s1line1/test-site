@@ -1,0 +1,143 @@
+{
+  "source": {
+    "repository": "https://github.com/s1line1/agent-claude-code-rust",
+    "commit": "86f314ee4ec8ad54b4d3793a20a2e2e3427c051a",
+    "shortCommit": "86f314e",
+    "commitDate": "2026-12-22T21:35:39+08:00",
+    "scannedAt": "2026-12-25",
+    "license": "MIT",
+    "workspaceVersion": "0.1.0"
+  },
+  "metrics": {
+    "productionCrates": 9,
+    "testCrates": 1,
+    "workspaceMembers": 10,
+    "rustFiles": 219,
+    "rustLines": 103164,
+    "testAnnotations": 1295,
+    "tlaModels": 6,
+    "ciJobs": 6,
+    "eventKinds": 22,
+    "regularTools": 4,
+    "controlPlaneTools": 8,
+    "excludedCrate": "agent-sandbox-v2"
+  },
+  "crates": [
+    {
+      "name": "agent-app",
+      "files": 25,
+      "lines": 19805,
+      "tests": 283
+    },
+    {
+      "name": "agent-cli",
+      "files": 43,
+      "lines": 22137,
+      "tests": 300
+    },
+    {
+      "name": "agent-contracts",
+      "files": 30,
+      "lines": 5614,
+      "tests": 57
+    },
+    {
+      "name": "agent-llm",
+      "files": 9,
+      "lines": 6019,
+      "tests": 122
+    },
+    {
+      "name": "agent-platform",
+      "files": 17,
+      "lines": 4923,
+      "tests": 78
+    },
+    {
+      "name": "agent-runtime",
+      "files": 25,
+      "lines": 16201,
+      "tests": 115
+    },
+    {
+      "name": "agent-state",
+      "files": 31,
+      "lines": 15604,
+      "tests": 163
+    },
+    {
+      "name": "agent-storage",
+      "files": 10,
+      "lines": 5198,
+      "tests": 78
+    },
+    {
+      "name": "agent-testkit",
+      "files": 6,
+      "lines": 2148,
+      "tests": 18
+    },
+    {
+      "name": "agent-tools",
+      "files": 23,
+      "lines": 5515,
+      "tests": 81
+    }
+  ],
+  "ciJobNames": [
+    "fmt",
+    "clippy",
+    "test",
+    "architecture",
+    "formal",
+    "deny"
+  ],
+  "tlaModels": [
+    "DurableRecovery.tla",
+    "ForkMerge.tla",
+    "Handoff.tla",
+    "ProjectionDedupe.tla",
+    "ToolSafety.tla",
+    "WriterLease.tla"
+  ],
+  "eventKinds": [
+    "UserInput",
+    "AssistantMessage",
+    "ToolCall",
+    "ToolResult",
+    "ToolLifecycle",
+    "TaskLifecycle",
+    "Handoff",
+    "Delegation",
+    "Question",
+    "Answer",
+    "Plan",
+    "PlanReview",
+    "PlanAcceptance",
+    "PlanProgress",
+    "Verification",
+    "Notice",
+    "Summary",
+    "Usage",
+    "Artifact",
+    "TurnLifecycle",
+    "CancelRequested",
+    "Reconciled"
+  ],
+  "regularTools": [
+    "Read",
+    "web_search",
+    "Bash",
+    "Write"
+  ],
+  "controlPlaneTools": [
+    "TodoWrite",
+    "RecordVerification",
+    "ForkTasks",
+    "AskUserQuestion",
+    "TransferToAgent",
+    "DelegateTask",
+    "FinalAnswer",
+    "UpdatePlanProgress"
+  ]
+}

@@ -1,0 +1,429 @@
+[
+  {
+    "id": "workspace-cargo",
+    "path": "Cargo.toml",
+    "line": 1,
+    "symbol": "workspace",
+    "label": { "zh": "Workspace 成员与排除项", "en": "Workspace members and exclusions" }
+  },
+  {
+    "id": "workspace-deps-test",
+    "path": "crates/agent-testkit/tests/workspace_dependencies.rs",
+    "line": 1,
+    "symbol": "workspace_dependencies",
+    "label": { "zh": "Workspace 依赖边界 gate", "en": "Workspace dependency gate" }
+  },
+  {
+    "id": "provider-isolation",
+    "path": "crates/agent-testkit/tests/provider_isolation.rs",
+    "line": 1,
+    "symbol": "provider_isolation",
+    "label": { "zh": "Provider 源码隔离检查", "en": "Provider source isolation check" }
+  },
+  {
+    "id": "turn-submit",
+    "path": "crates/agent-app/src/app/turn_service/submit.rs",
+    "line": 106,
+    "symbol": "TurnService::submit_inner",
+    "label": { "zh": "提交入口与 Turn 创建", "en": "Submit entry point and Turn creation" }
+  },
+  {
+    "id": "turn-lock",
+    "path": "crates/agent-app/src/app/turn_service/submit.rs",
+    "line": 120,
+    "symbol": "SessionHandle.turn_lock",
+    "label": { "zh": "同一 Session 的 Turn 串行锁", "en": "Turn serialization lock per Session" }
+  },
+  {
+    "id": "orchestrator-drive",
+    "path": "crates/agent-runtime/src/runtime/orchestrator.rs",
+    "line": 123,
+    "symbol": "Orchestrator::drive",
+    "label": { "zh": "确定性调度入口", "en": "Deterministic orchestration entry" }
+  },
+  {
+    "id": "orchestrator-drive-inner",
+    "path": "crates/agent-runtime/src/runtime/orchestrator.rs",
+    "line": 240,
+    "symbol": "Orchestrator::drive_inner",
+    "label": { "zh": "任务调度主循环", "en": "Task scheduler loop" }
+  },
+  {
+    "id": "runner-run",
+    "path": "crates/agent-runtime/src/app/single_agent.rs",
+    "line": 53,
+    "symbol": "SingleAgentRunner::run_with_events",
+    "label": { "zh": "单 Agent 多步执行循环", "en": "Single-agent multi-step loop" }
+  },
+  {
+    "id": "step-executor",
+    "path": "crates/agent-runtime/src/app/step_executor.rs",
+    "line": 537,
+    "symbol": "StepExecutor::step",
+    "label": { "zh": "think / act 单步执行", "en": "think / act step execution" }
+  },
+  {
+    "id": "completion-gate",
+    "path": "crates/agent-runtime/src/app/step_executor.rs",
+    "line": 263,
+    "symbol": "completion_gate",
+    "label": { "zh": "统一完成门禁", "en": "Unified completion gate" }
+  },
+  {
+    "id": "control-plane",
+    "path": "crates/agent-runtime/src/app/step_executor/control_plane.rs",
+    "line": 19,
+    "symbol": "ControlPlaneTool",
+    "label": { "zh": "控制面工具契约与八种工具", "en": "Control-plane tool contract and eight tools" }
+  },
+  {
+    "id": "agent-registry",
+    "path": "crates/agent-runtime/src/agent/registry.rs",
+    "line": 203,
+    "symbol": "AgentRegistry::builtin",
+    "label": { "zh": "assistant 与 researcher 静态定义", "en": "Static assistant and researcher definitions" }
+  },
+  {
+    "id": "effective-tools",
+    "path": "crates/agent-runtime/src/runtime/orchestrator.rs",
+    "line": 2197,
+    "symbol": "effective_tools",
+    "label": { "zh": "按 Task 类型求有效工具", "en": "Effective tools by task kind" }
+  },
+  {
+    "id": "scheduler-limits",
+    "path": "crates/agent-runtime/src/runtime/scheduler.rs",
+    "line": 22,
+    "symbol": "MAX_HANDOFFS / MAX_PARALLEL_TASKS",
+    "label": { "zh": "Handoff 与并行任务上限", "en": "Handoff and parallel task limits" }
+  },
+  {
+    "id": "delegation-depth",
+    "path": "crates/agent-runtime/src/runtime/orchestrator.rs",
+    "line": 52,
+    "symbol": "MAX_DELEGATION_DEPTH",
+    "label": { "zh": "Delegation 深度上限", "en": "Delegation depth limit" }
+  },
+  {
+    "id": "branch-deadline",
+    "path": "crates/agent-runtime/src/runtime/orchestrator.rs",
+    "line": 56,
+    "symbol": "DEFAULT_BRANCH_DEADLINE",
+    "label": { "zh": "并行 Branch 默认 deadline", "en": "Default parallel branch deadline" }
+  },
+  {
+    "id": "fork-range",
+    "path": "crates/agent-runtime/src/app/step_executor.rs",
+    "line": 1789,
+    "symbol": "fork_tasks 1..=4",
+    "label": { "zh": "fork_tasks 的分支数量范围", "en": "fork_tasks branch-count range" }
+  },
+  {
+    "id": "workflow-builtin",
+    "path": "crates/agent-runtime/src/runtime/workflow.rs",
+    "line": 85,
+    "symbol": "research_summary",
+    "label": { "zh": "内置 Workflow 定义", "en": "Built-in workflow definition" }
+  },
+  {
+    "id": "task-kind",
+    "path": "crates/agent-contracts/src/session/event.rs",
+    "line": 634,
+    "symbol": "TaskKind",
+    "label": { "zh": "Task 的五种类型", "en": "Five task kinds" }
+  },
+  {
+    "id": "task-status",
+    "path": "crates/agent-contracts/src/session/event.rs",
+    "line": 728,
+    "symbol": "AgentTaskStatus",
+    "label": { "zh": "Task 状态枚举", "en": "Task status enum" }
+  },
+  {
+    "id": "task-transitions",
+    "path": "crates/agent-state/src/execution/state.rs",
+    "line": 103,
+    "symbol": "TASK",
+    "label": { "zh": "Task 合法转换表", "en": "Legal Task transitions" }
+  },
+  {
+    "id": "tool-status",
+    "path": "crates/agent-contracts/src/session/event.rs",
+    "line": 439,
+    "symbol": "ToolExecutionStatus",
+    "label": { "zh": "Tool 生命周期状态", "en": "Tool lifecycle statuses" }
+  },
+  {
+    "id": "tool-transitions",
+    "path": "crates/agent-state/src/execution/state.rs",
+    "line": 212,
+    "symbol": "TOOL",
+    "label": { "zh": "Tool 合法转换表", "en": "Legal Tool transitions" }
+  },
+  {
+    "id": "event-kinds",
+    "path": "crates/agent-contracts/src/session/event.rs",
+    "line": 43,
+    "symbol": "EventKind",
+    "label": { "zh": "事件类型枚举", "en": "Event kind enum" }
+  },
+  {
+    "id": "event-envelope",
+    "path": "crates/agent-contracts/src/session/event.rs",
+    "line": 19,
+    "symbol": "AgentEvent",
+    "label": { "zh": "事件信封字段", "en": "Event envelope fields" }
+  },
+  {
+    "id": "jsonl-store",
+    "path": "crates/agent-storage/src/storage/jsonl.rs",
+    "line": 91,
+    "symbol": "JsonlEventStore",
+    "label": { "zh": "JSONL 事件存储", "en": "JSONL event store" }
+  },
+  {
+    "id": "jsonl-append",
+    "path": "crates/agent-storage/src/storage/jsonl.rs",
+    "line": 157,
+    "symbol": "append_with_head",
+    "label": { "zh": "带 head 校验的 JSONL 追加", "en": "JSONL append with head validation" }
+  },
+  {
+    "id": "sqlite-schema",
+    "path": "crates/agent-storage/src/storage/sqlite/schema.rs",
+    "line": 8,
+    "symbol": "SCHEMA_VERSION = 4",
+    "label": { "zh": "SQLite schema 版本", "en": "SQLite schema version" }
+  },
+  {
+    "id": "writer-commit",
+    "path": "crates/agent-state/src/session/writer.rs",
+    "line": 218,
+    "symbol": "SessionWriter::commit",
+    "label": { "zh": "Session 写入协议", "en": "Session write protocol" }
+  },
+  {
+    "id": "writer-projection",
+    "path": "crates/agent-state/src/session/writer.rs",
+    "line": 370,
+    "symbol": "projection_error",
+    "label": { "zh": "JSONL 已成功后登记投影失败", "en": "Projection failure after JSONL success" }
+  },
+  {
+    "id": "session-opener",
+    "path": "crates/agent-state/src/session/open.rs",
+    "line": 73,
+    "symbol": "SessionOpener::open",
+    "label": { "zh": "Session 打开协议入口", "en": "Session open protocol entry" }
+  },
+  {
+    "id": "opener-normalization",
+    "path": "crates/agent-state/src/execution/replay.rs",
+    "line": 326,
+    "symbol": "plan_normalization",
+    "label": { "zh": "恢复时的状态归一化", "en": "Recovery state normalization" }
+  },
+  {
+    "id": "approval-confined",
+    "path": "crates/agent-tools/src/security/approval.rs",
+    "line": 64,
+    "symbol": "Approval::confined",
+    "label": { "zh": "生产使用的 Confined 审批配置", "en": "Production confined approval profile" }
+  },
+  {
+    "id": "bash-confirm",
+    "path": "crates/agent-tools/src/tools/catalog.rs",
+    "line": 332,
+    "symbol": "ToolSpec::new(\"Bash\", …, true)",
+    "label": { "zh": "Bash 的 requires_confirmation 声明", "en": "Bash requires_confirmation declaration" }
+  },
+  {
+    "id": "tool-catalog",
+    "path": "crates/agent-tools/src/tools/catalog.rs",
+    "line": 299,
+    "symbol": "ToolCatalog::v1",
+    "label": { "zh": "四个普通工具的定义", "en": "Four catalog tool definitions" }
+  },
+  {
+    "id": "read-limit",
+    "path": "crates/agent-tools/src/tools/invoker/file.rs",
+    "line": 57,
+    "symbol": "read_file_limited",
+    "label": { "zh": "Read 的有界读取", "en": "Bounded Read result" }
+  },
+  {
+    "id": "sandbox",
+    "path": "crates/agent-tools/src/security/sandbox.rs",
+    "line": 1,
+    "symbol": "Sandbox",
+    "label": { "zh": "路径围栏与平台写沙箱", "en": "Path fences and platform write sandbox" }
+  },
+  {
+    "id": "command-exec",
+    "path": "crates/agent-tools/src/execution/executor.rs",
+    "line": 162,
+    "symbol": "CommandExecutor::run_at",
+    "label": { "zh": "Bash 进程启动与环境清理", "en": "Bash process launch and environment clearing" }
+  },
+  {
+    "id": "trust-store",
+    "path": "crates/agent-platform/src/workspace_trust.rs",
+    "line": 156,
+    "symbol": "WorkspaceTrustStore",
+    "label": { "zh": "Workspace Trust 持久记录", "en": "Workspace Trust record" }
+  },
+  {
+    "id": "context-builder",
+    "path": "crates/agent-runtime/src/agent/context_builder.rs",
+    "line": 252,
+    "symbol": "ContextBuilder::build",
+    "label": { "zh": "模型可见上下文构建", "en": "Model-visible context construction" }
+  },
+  {
+    "id": "context-budget",
+    "path": "crates/agent-runtime/src/agent/context_builder/context_budget.rs",
+    "line": 14,
+    "symbol": "cl100k_base",
+    "label": { "zh": "上下文 token 估算器", "en": "Context token estimator" }
+  },
+  {
+    "id": "summary-service",
+    "path": "crates/agent-runtime/src/agent/summary.rs",
+    "line": 41,
+    "symbol": "SummaryService",
+    "label": { "zh": "上下文摘要服务", "en": "Context summary service" }
+  },
+  {
+    "id": "plan-review",
+    "path": "crates/agent-runtime/src/app/step_executor.rs",
+    "line": 609,
+    "symbol": "plan_review request",
+    "label": { "zh": "无工具的独立计划评审请求", "en": "Tool-free plan reviewer request" }
+  },
+  {
+    "id": "plan-review-limit",
+    "path": "crates/agent-runtime/src/app/step_executor.rs",
+    "line": 670,
+    "symbol": "MAX_PLAN_REVIEW_REVISIONS",
+    "label": { "zh": "计划修订上限", "en": "Plan revision limit" }
+  },
+  {
+    "id": "plan-acceptance",
+    "path": "crates/agent-app/src/app/turn_service/submit.rs",
+    "line": 133,
+    "symbol": "PlanAcceptance",
+    "label": { "zh": "执行绑定已接受的 plan_id", "en": "Execute bound to accepted plan_id" }
+  },
+  {
+    "id": "plan-progress",
+    "path": "crates/agent-runtime/src/app/step_executor.rs",
+    "line": 2242,
+    "symbol": "update_plan_progress",
+    "label": { "zh": "完成条目必须携带证据", "en": "Completed items require evidence" }
+  },
+  {
+    "id": "config-defaults",
+    "path": "crates/agent-platform/src/config/model.rs",
+    "line": 49,
+    "symbol": "AgentConfig::default",
+    "label": { "zh": "默认步数、预算与摘要阈值", "en": "Default steps, budgets, and summary threshold" }
+  },
+  {
+    "id": "llm-port",
+    "path": "crates/agent-contracts/src/agent/llm/transport.rs",
+    "line": 7,
+    "symbol": "LlmTransport",
+    "label": { "zh": "Provider 中立传输端口", "en": "Provider-neutral transport port" }
+  },
+  {
+    "id": "llm-handle",
+    "path": "crates/agent-contracts/src/agent/llm/handle.rs",
+    "line": 11,
+    "symbol": "LlmTransportHandle",
+    "label": { "zh": "可热替换的传输句柄", "en": "Hot-swappable transport handle" }
+  },
+  {
+    "id": "llm-stream",
+    "path": "crates/agent-runtime/src/app/step_executor.rs",
+    "line": 1006,
+    "symbol": "complete_stream",
+    "label": { "zh": "有 UI sink 时走流式请求", "en": "Streaming call when a UI sink exists" }
+  },
+  {
+    "id": "llm-retry",
+    "path": "crates/agent-llm/src/agent/llm/retry.rs",
+    "line": 24,
+    "symbol": "MAX_RETRIES = 3",
+    "label": { "zh": "共享重试上限与退避", "en": "Shared retry budget and backoff" }
+  },
+  {
+    "id": "llm-retryable",
+    "path": "crates/agent-llm/src/agent/llm/error.rs",
+    "line": 25,
+    "symbol": "is_retryable_failure",
+    "label": { "zh": "瞬时上游错误分类", "en": "Transient upstream failure classification" }
+  },
+  {
+    "id": "usage-view",
+    "path": "crates/agent-app/src/app/view.rs",
+    "line": 94,
+    "symbol": "ContextUsage",
+    "label": { "zh": "最新主调用的上下文占用视图", "en": "Latest main-call context occupancy view" }
+  },
+  {
+    "id": "usage-source",
+    "path": "crates/agent-contracts/src/session/event.rs",
+    "line": 962,
+    "symbol": "UsageSource",
+    "label": { "zh": "Usage 事件来源分类", "en": "Usage event source classification" }
+  },
+  {
+    "id": "readme-plan",
+    "path": "README.md",
+    "line": 130,
+    "symbol": "Plan review and execution binding",
+    "label": { "zh": "README 的计划门禁说明", "en": "README plan-gate contract" }
+  },
+  {
+    "id": "readme-persistence",
+    "path": "README.md",
+    "line": 161,
+    "symbol": "Persistence contract",
+    "label": { "zh": "README 的持久化契约", "en": "README persistence contract" }
+  },
+  {
+    "id": "ci-workflow",
+    "path": ".github/workflows/ci.yml",
+    "line": 1,
+    "symbol": "ci.yml",
+    "label": { "zh": "CI job 定义", "en": "CI jobs" }
+  },
+  {
+    "id": "tla-model",
+    "path": "formal/tla/DurableRecovery.tla",
+    "line": 1,
+    "symbol": "DurableRecovery",
+    "label": { "zh": "有界 TLA 恢复模型", "en": "Bounded TLA recovery model" }
+  },
+  {
+    "id": "readme",
+    "path": "README.md",
+    "line": 1,
+    "symbol": "README",
+    "label": { "zh": "项目 README", "en": "Project README" }
+  },
+  {
+    "id": "architecture-doc",
+    "path": "docs/architecture/current.md",
+    "line": 1,
+    "symbol": "Current Architecture",
+    "label": { "zh": "架构审计文档（较早基线）", "en": "Architecture audit (earlier baseline)" }
+  },
+  {
+    "id": "review-report",
+    "path": "docs/agent-claude-code-rust-review-refactor-report-2026-12-22.md",
+    "line": 1,
+    "symbol": "Review & Refactor Report",
+    "label": { "zh": "2026-12-22 Review & Refactor 报告", "en": "2026-12-22 review & refactor report" }
+  }
+]

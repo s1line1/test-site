@@ -1,0 +1,3 @@
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/ibm-plex-sans@6.0.0'
+  - '@fontsource/ibm-plex-mono@6.0.0'
