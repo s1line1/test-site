@@ -3,17 +3,19 @@
 An independent, interactive source reading of
 [`s1line1/agent-claude-code-rust`](https://github.com/s1line1/agent-claude-code-rust).
 It explains the runtime as the code actually implements it: deterministic
-scheduling, event-sourced state, durable tool approval, explicit recovery,
-Task-tree collaboration, context compaction, and the Plan → Review → Execute
-gate.
+scheduling, agent_v1 control records, WorkScope-scoped TaskStage
+collaboration (spawn / handoff / workflow), thread-scoped context, durable
+tool approval, explicit recovery, context compaction, and the Plan → Review →
+Execute gate. It also separates the default agent_v1 path from the read-only
+legacy Session path and calls out the agent_v1 gates that default to off.
 
 Built with **React 19 + TypeScript + Vite**, Tailwind CSS 4, Radix primitives,
 React Flow, and Mermaid. The site is static, bilingual (Chinese / English),
 and has a light / dark theme. It has no backend, analytics, or runtime network
 requests; fonts are self-hosted.
 
-The scan is pinned to `agent-claude-code-rust@86f314ee4ec8ad54b4d3793a20a2e2e3427c051a`
-(2026-12-22). The page is a guided reading, not official documentation and
+The scan is pinned to `agent-claude-code-rust@e37e5a51f4360080b6133747edec0be7ae5f2d0a`
+(2026-12-27). The page is a guided reading, not official documentation and
 not a substitute for the source. The source repository is private, so the
 rendered site does not link to it; source paths remain as local reading clues.
 
@@ -102,8 +104,10 @@ To move the baseline:
 
 The site deliberately labels implementation status (`implemented` / `partial`
 / `reserved`) and includes known limits and non-guarantees. Source tests are
-described, not claimed to have been run by this site. There is no benchmark
-section because the upstream repository has no checked-in benchmark results.
+described, not claimed to have been run by this site. The upstream repository
+now carries AC-21 evaluation results under `bench/results/`; the site cites
+their conclusion (no reliable benefit from exposing the multi-agent surface)
+without turning them into a general performance benchmark.
 
 ## Structure
 

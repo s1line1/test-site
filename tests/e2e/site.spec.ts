@@ -29,7 +29,7 @@ test("walks all chapters, loads maps and diagrams, and reports no errors", async
     await expect(chapter.locator("h2").first()).toBeVisible();
   }
 
-  await expect(page.locator("#system-map-runtime-inline-host .react-flow__node")).toHaveCount(12, {
+  await expect(page.locator("#system-map-runtime-inline-host .react-flow__node")).toHaveCount(13, {
     timeout: 20_000,
   });
   await expect
@@ -74,7 +74,7 @@ test("scenario lab steps through the approval path and syncs facts", async ({ pa
 test("architecture map switches views, selects nodes and opens full screen", async ({ page }) => {
   await openHome(page);
   await page.locator("#architecture").scrollIntoViewIfNeeded();
-  await expect(page.locator("#system-map-runtime-inline-host .react-flow__node")).toHaveCount(12, {
+  await expect(page.locator("#system-map-runtime-inline-host .react-flow__node")).toHaveCount(13, {
     timeout: 20_000,
   });
   await page.locator("#architecture").getByRole("tab", { name: /Crate 依赖|Crate deps/ }).click();
@@ -100,16 +100,16 @@ test("collaboration topology modes and the task state table respond", async ({ p
   await expect
     .poll(async () => page.locator(".collab-panel:not([hidden]) .react-flow__node").count())
     .toBeGreaterThan(0);
-  await page.getByRole("tab", { name: /^Fork/ }).click();
+  await page.getByRole("tab", { name: /^Spawn/ }).click();
   const panel = page.locator(".collab-panel:not([hidden])");
-  await expect(panel.locator(".react-flow__node")).toHaveCount(6, { timeout: 20_000 });
-  await expect(panel.locator(".react-flow__edge")).toHaveCount(8);
-  await expect(panel).toContainText(/单 Branch|single Branch|Branch/);
+  await expect(panel.locator(".react-flow__node")).toHaveCount(3, { timeout: 20_000 });
+  await expect(panel.locator(".react-flow__edge")).toHaveCount(2);
+  await expect(panel).toContainText(/Waiting\(Children\)|Spawn/);
 
   await page.locator(".state-machine .mini-switch button").nth(1).click();
   await expect(page.locator(".state-machine .transition-table")).toBeVisible();
   await expect(page.locator(".state-machine .transition-table")).toContainText(
-    "WaitingForConfirmation",
+    "Waiting",
   );
   await page.locator(".state-machine .mini-switch button").first().click();
   await expect(page.locator(".state-machine .mermaid-svg svg")).toBeVisible({ timeout: 20_000 });
@@ -122,7 +122,7 @@ test("persistence tabs render both protocols without markup leaks", async ({ pag
   const stateText = await page.locator("#state").innerText();
   expect(stateText).not.toContain("`");
 
-  await page.getByRole("tab", { name: /打开与恢复|Open & recover/ }).click();
+  await page.getByRole("tab", { name: /打开 \/ profile|Open \/ profile/ }).click();
   await expect(page.locator("#state .mermaid-svg svg")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("#state")).toContainText(/plan_normalization|restore/);
   await expect(page.locator(".diagram-error")).toHaveCount(0);
@@ -172,7 +172,7 @@ test("mobile menu opens, lists all chapters, navigates and avoids page overflow"
   await dialog.locator(".mobile-menu__nav a").filter({ hasText: /架构|Architecture/ }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/#architecture$/);
-  await expect(page.locator("#system-map-runtime-inline-host .react-flow__node")).toHaveCount(12, {
+  await expect(page.locator("#system-map-runtime-inline-host .react-flow__node")).toHaveCount(13, {
     timeout: 20_000,
   });
   const widths = await page.evaluate(() => ({

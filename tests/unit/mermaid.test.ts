@@ -23,7 +23,7 @@ describe("Mermaid source generation", () => {
       expect(source).toContain(`participant ${participant.id} as ${participant.label}`);
     }
     expect(source).toContain("u->>cli: 1 · 提交消息");
-    expect(source).toContain("orch-)writer: 8 · settle Task → Turn");
+    expect(source).toContain("control-)writer: 8 · close_record（一条 ControlRecord）");
     expect(sequenceText(scenario).length).toBe(scenario.steps.length);
   });
 
@@ -49,7 +49,7 @@ describe("Mermaid source generation", () => {
     expect(source.startsWith("stateDiagram-v2")).toBe(true);
     expect(source.split("\n")).toHaveLength(TASK_TRANSITIONS.length + 2);
     expect(source).toContain("Queued --> Running");
-    expect(source).toContain("Interrupted --> Queued");
+    expect(source).toContain("Running --> HandedOff");
   });
 
   it("keeps formatting helpers deterministic", () => {

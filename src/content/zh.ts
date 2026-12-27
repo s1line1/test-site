@@ -27,57 +27,57 @@ const zh: SiteCopy = {
     titleLead: "每一步，",
     titleAccent: "都留在案上。",
     description:
-      "把 agent-claude-code-rust 拆回它真正运行的样子：单进程、确定性调度，事件日志作为事实来源；模型、工具与人的决定，都写进同一条轨迹。",
+      "把 agent-claude-code-rust 拆回它真正运行的样子：单进程、确定性控制，事件日志作为事实来源。新 Session 默认走 agent_v1——WorkScope 管等待与预算，Thread 管上下文；多 Agent 开关默认关闭。",
     primaryCta: "从一次 Turn 开始",
     traceLabel: "ILLUSTRATIVE TRACE / 01",
-    traceTitle: "一次带审批的 Turn",
-    traceNote: "示意轨迹；事件名与状态取自当前代码，并非一次真实会话的逐行复刻。",
+    traceTitle: "一次 agent_v1 Turn",
+    traceNote: "示意轨迹；事件名与状态取自 e37e5a5 的控制记录与投影，并非一次真实会话的逐行复刻。",
     traceRows: [
       {
         seq: "001",
         tag: "user_input",
         title: "用户提交任务",
-        detail: "TurnService 取得 turn_lock，建立 Turn 与 Root Task。",
+        detail: "TurnService 取得 turn_lock，把这次提交变成一条 TurnRootStarted 控制记录。",
         tone: "human",
-        state: "Running",
+        state: "agent_v1",
       },
       {
         seq: "002",
-        tag: "tool_call",
-        title: "模型请求 Bash",
-        detail: "Bash 进入 plan_calls；所有有效 Bash 调用都需要确认。",
-        tone: "model",
-        state: "tool_call",
+        tag: "control_record",
+        title: "TurnRootStarted 落盘",
+        detail: "一条 ControlRecord 同时创建 root WorkScope、WorkContract、冻结的 TaskPolicy 与 root TaskStage；首次 Turn 还创建 lead 实例与 main thread。",
+        tone: "commit",
+        state: "Queued",
       },
       {
         seq: "003",
-        tag: "tool_lifecycle",
-        title: "AwaitingApproval",
-        detail: "整批决定写入事件流，Runner 停下，Turn 等待人工。",
-        tone: "warn",
-        state: "AwaitingApproval",
+        tag: "assistant_message",
+        title: "一次 think 完成",
+        detail: "SingleAgentRunner 复用原有 StepExecutor；ContextBuilder 只读当前 thread 可见的事件。",
+        tone: "model",
+        state: "step +1",
       },
       {
         seq: "004",
-        tag: "human decision",
-        title: "批准这一批调用",
-        detail: "决定先被持久化，随后才恢复执行。",
-        tone: "human",
-        state: "Approved",
+        tag: "control_record",
+        title: "等待不是终态",
+        detail: "需要审批时，一条控制记录把 TaskStage 置为 Waiting(Approval)；批准后经 resume 的持久化路径再回到 Running。",
+        tone: "warn",
+        state: "Waiting(Approval)",
       },
       {
         seq: "005",
         tag: "tool_result",
         title: "命令返回",
-        detail: "输出与 cwd checkpoint 写入事件流，下一步 think 才看得到。",
+        detail: "writer gate 打开时 Bash 仍逐条人工审批；ToolResult 与 cwd checkpoint 写入日志，下一步 think 才看得到。",
         tone: "commit",
         state: "Succeeded",
       },
       {
         seq: "006",
-        tag: "turn_lifecycle",
-        title: "结算 Turn",
-        detail: "没有未完成的门禁：Task 与 Turn 分别提交终态。",
+        tag: "control_record",
+        title: "一条记录收尾",
+        detail: "TransitionTaskStage → Completed 与 CloseWorkScope 在同一条记录里；Turn 的状态由 root WorkScope 派生，不另写 TurnLifecycle。",
         tone: "commit",
         state: "Completed",
       },
@@ -107,7 +107,7 @@ const zh: SiteCopy = {
       {
         value: "{regularTools} + {controlPlaneTools}",
         label: "工具",
-        hint: "普通工具 + 控制面",
+        hint: "普通 + 控制面；三个 gate 默认关",
       },
     ],
     scrollHint: "向下，沿着一次提交读",
@@ -122,73 +122,97 @@ const zh: SiteCopy = {
     findings: [
       {
         number: "01",
-        title: "调度者是代码，不是模型。",
-        body: "`Orchestrator` 与 `Scheduler` 决定下一个能跑的 Task；它们不调用 LLM。模型只负责一次 think 里的决定。没有隐藏的“规划 Agent”。",
-        evidence: ["orchestrator-drive", "orchestrator-drive-inner"],
+        title: "控制权在归约后的状态里，不在模型手里。",
+        body: "`agent_v1` 的 `drive_agent_v1_turn` 从 `OpenedControlWriter` 的持久投影里选可运行 TaskStage；一条 `ControlRecord` 的 changes 由 reducer 全有或全无地应用。模型只负责一次 think，不能直接改控制状态。",
+        evidence: ["control-reducer", "agent-v1-drive", "control-record"],
       },
       {
         number: "02",
-        title: "Agent 是配置，Task 才是执行单位。",
-        body: "`AgentDefinition` 只提供指令、工具、预算与协作能力；一次提交创建一个 Turn 和一个 Root Task。Handoff、Delegation、Fork、WorkflowNode 都是 Task，而不是新进程。",
-        evidence: ["agent-registry", "task-kind", "runner-run"],
+        title: "Agent 是冻结策略，WorkScope 才承载等待与预算。",
+        body: "新 Session 默认 `agent_v1`：`AgentInstance` 有身份与 thread，`TaskStage` 是一次执行阶段，`WorkScope` 管等待、交付与预算。所有协作仍在同一进程、同一份 JSONL 里。",
+        evidence: ["agent-instance", "work-scope", "task-stage"],
       },
       {
         number: "03",
         title: "JSONL 是事实，SQLite 是索引。",
-        body: "权威状态在事件流里。SQLite 保存 Session 元数据、写者租约与去重索引，不保存 Turn/Task/Tool 的投影表。投影落后可以补，丢了可以重建；两者不是同一个事务。",
+        body: "权威状态在事件流里。SQLite（schema v5）保存 Session 元数据、写者租约、去重索引，以及可从日志重建的 control_command 幂等索引；它不承担 Turn/Task/Tool 的独立投影。投影落后可以补，丢了可以重建；两者仍不是同一个事务。",
         evidence: ["jsonl-store", "sqlite-schema", "writer-commit"],
       },
       {
         number: "04",
         title: "审批是状态机，不是弹窗。",
-        body: "`AwaitingApproval` 是持久状态，不是 UI 的临时状态。每一条有效 Bash 调用都要人工批准；只有显式决定才会推动 `Approved → Running → Succeeded/Failed`。`OutcomeUnknown` 只能由人 reconcile。",
+        body: "`AwaitingApproval` 是持久状态，不是 UI 的临时状态。每一条有效 Bash 调用都要人工批准；只有显式决定才会推动 `Approved → Running → Succeeded/Failed`，`OutcomeUnknown` 只能由人 reconcile。三个 gate 默认全关时，新 agent_v1 会话只保留只读工具。",
         evidence: ["bash-confirm", "tool-status", "approval-confined"],
       },
       {
         number: "05",
         title: "Plan 先评审，再被接受，最后凭证据收尾。",
-        body: "无工具 Reviewer 给出 `Ready`，只意味着“可以请人接受”。`/execute` 才记录 `PlanAcceptance(plan_id)`；执行任务的每个完成条目必须引用同 Turn 的成功 ToolResult。",
+        body: "无工具 Reviewer 给出 `Ready`，只意味着“可以请人接受”。`/execute` 才记录 `PlanAcceptance(plan_id)`；`TurnGate` 固定在 Turn root 的 TaskPolicy 里，所有 spawn / handoff / workflow 后代都继承，完成条目必须引用同 Turn 的成功 ToolResult。",
         evidence: ["plan-review", "plan-acceptance", "plan-progress"],
       },
       {
         number: "06",
         title: "恢复重建状态，不重放副作用。",
-        body: "打开会话会读日志、重放、归一化、恢复内存索引；它不会自动再次执行模型调用或工具。Running 工具会折成不确定结果，但继续之前必须先由人 reconcile。",
-        evidence: ["session-opener", "opener-normalization", "writer-commit"],
+        body: "打开 `agent_v1` 会话会重放控制记录、校验不变量、重建 DomainState；它不会自动续跑或重放副作用。legacy 会话在此 build 里只读：不拿 lease、不修复投影、不追加事件。",
+        evidence: ["profile-decision", "control-reducer", "session-opener", "validate-state"],
       },
     ],
     objects: {
-      title: "五个词，不要混",
-      body: "把 Session 想成档案盒，Turn 是一次提交，Task 是真正被调度的执行单元。Tool 也有生命周期，而 ExecutionAttempt 甚至不落盘。",
+      title: "八个词，不要混",
+      body: "Session 是事件容器，Turn 是 root WorkScope 的一次提交；WorkScope 管等待与预算，TaskStage 才是一次执行，AgentInstance 与 AgentThread 让协作可以寻址。Tool 也有生命周期，而 ExecutionAttempt 甚至不落盘。",
       levels: [
         {
           id: "session",
           label: "Session",
-          role: "工作区里的对话容器",
-          durable: "SQLite 元数据 + JSONL header",
-          note: "有 active / archived / deleting；归档状态不一定能从 JSONL 恢复。",
+          role: "工作区里的事件容器",
+          durable: "JSONL header + SQLite profile",
+          note: "`execution_profile` 创建时固定；新 Session 默认 `agent_v1`，legacy 在此 build 里只读。",
           tone: "neutral",
         },
         {
           id: "turn",
           label: "Turn",
           role: "一次用户输入到终态",
-          durable: "事件流",
-          note: "`turn_lock` 串行；`Interrupted` 可以显式恢复。",
+          durable: "ControlRecord · TurnRootStarted",
+          note: "root WorkScope 的 gate / budget；`turn_lock` 串行，Turn 的状态由 root scope 派生。",
           tone: "neutral",
         },
         {
-          id: "task",
-          label: "Task",
-          role: "执行与恢复的单位",
-          durable: "事件流 + 内存索引",
-          note: "Root / Handoff / Delegation / Branch / WorkflowNode。",
+          id: "scope",
+          label: "WorkScope",
+          role: "等待、取消、交付、预算的单位",
+          durable: "控制记录投影",
+          note: "`parent_work_scope_id` 成树；`BudgetLedger` 挂在这里；Open → Closing → Closed。",
+          tone: "commit",
+        },
+        {
+          id: "stage",
+          label: "TaskStage",
+          role: "一次执行阶段",
+          durable: "控制记录投影",
+          note: "Root / Spawn / Handoff / WorkflowNode；owner 与 TaskPolicy 创建后冻结。",
           tone: "model",
+        },
+        {
+          id: "instance",
+          label: "AgentInstance",
+          role: "会话内稳定的行动者",
+          durable: "控制记录投影",
+          note: "Lead 跨 Turn 保留；Worker / Handoff 实例一次性使用；只有 Open / Closed。",
+          tone: "human",
+        },
+        {
+          id: "thread",
+          label: "AgentThread",
+          role: "上下文 lane",
+          durable: "控制记录投影",
+          note: "Main / Worker；Shared 只指同 thread，跨 thread 只能靠物化材料。",
+          tone: "neutral",
         },
         {
           id: "tool",
           label: "Tool execution",
-          role: "一次工具调用的可审计生命周期",
+          role: "一次工具调用的生命周期",
           durable: "ToolLifecycle + ToolResult",
           note: "Pending 由事件派生；`OutcomeUnknown` 不是终态。",
           tone: "warn",
@@ -204,22 +228,22 @@ const zh: SiteCopy = {
       ],
       attemptLabel: "一个容易忽略的边界",
       attemptNote:
-        "`ExecutionAttempt` 的恢复元数据不落盘。打开会话时可以从事件恢复业务状态，但重启后拿不到持久化的 attempt 历史；不要把“能 replay”听成“能自动续跑”。",
+        "`ExecutionAttempt` 的恢复元数据仍不落盘；`agent_v1` 也没有 Task 级自动重试。不要把控制记录的 replay 听成“能自动续跑”。",
     },
     not: {
       title: "名字不会让它变成别的东西",
       items: [
-        "不是一组多 Agent 进程：没有 Agent 间 RPC、mailbox 或分布式 Worker。",
+        "不是默认的一组多 Agent：spawn / handoff / workflow 都被默认关闭的 gate 挡住；也没有 Agent 间 RPC、mailbox 或常驻 Worker。",
         "不是通用 Durable Execution：没有自动重试、补偿或 exactly-once 外部副作用。",
         "不是完整 OS 沙箱：OS 写隔离可用才生效；读与网络不在 Bash 沙箱内。",
         "不是每 Agent 一套模型：当前模型路由来自全局 transport；`AgentDefinition.model` 没被消费。",
-        "不是图引擎：Workflow 只是带游标的 Sequential / Loop 控制器。",
+        "不是图引擎：WorkflowRun 只是固定 Sequential / Loop 的确定性控制器，不是 LLM 规划的 DAG。",
       ],
       note: "这些不是“还没想到”，而是当前代码明确不提供的抽象。页面后续逐项展开。",
     },
     snapshot: {
       title: "扫描读数",
-      note: "截至 `86f314e` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
+      note: "截至 `e37e5a5` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
       labels: {
         crates: "生产 crate / testkit",
         rustFiles: "Rust 文件",
@@ -263,38 +287,45 @@ const zh: SiteCopy = {
         },
         turn: {
           tag: "用例",
-          body: "`TurnService` 处理 submit / resume / cancel / answer / reconcile；`SessionRuntime` 选择 JSONL、SQLite、opener、writer 和内存索引。`submit_inner` 持 `turn_lock`。",
-          owns: ["Turn 用例", "Session 装配", "ActiveTurn 与取消"],
-          boundary: "同 Session 的 Turn 串行；已有 ActiveTurn 时 submit 返回 SessionBusy。",
-          evidence: ["turn-submit", "turn-lock"],
+          body: "`TurnService` 的 `submit_inner` 先看 Session profile：`agent_v1` 走 `submit_agent_v1_inner`，新 Session 默认如此；legacy Session 只有只读入口。`SessionRuntime` 负责选 JSONL、SQLite、opener 与 writer。",
+          owns: ["Turn 用例", "profile 与 gate", "Session 装配"],
+          boundary: "同 Session 的 Turn 由 turn_lock 串行；agent_v1 的 Turn 状态从 root WorkScope 投影，不再有独立 TurnLifecycle 写路径。",
+          evidence: ["turn-submit", "turn-lock", "session-profile"],
         },
         host: {
           tag: "运行期端口",
-          body: "`SessionHandle` 实现 `TaskHost`：为 runtime 提供加载/提交、UI sink 与问题入口。它还持有 writer、cache 与 turn_lock。",
-          owns: ["TaskHost 实现", "提交事件", "UI 通知"],
-          boundary: "这是 App 注入 runtime 的端口，不是 runtime 反向依赖 App。",
-          evidence: ["writer-commit", "runner-run"],
+          body: "`SessionHandle` 是 App 持有的会话句柄。agent_v1 用 `AgentV1TaskHost` 把 StepExecutor 的读写接到 `OpenedControlWriter` 与同一个 JSONL writer；legacy 路径的 TaskHost 还在兼容测试里。",
+          owns: ["TaskHost 适配", "提交事件", "UI 通知"],
+          boundary: "端口由 runtime 定义、App 实现；控制状态的唯一入口仍是 ControlRecord。",
+          evidence: ["writer-commit", "runner-run", "agent-v1-drive"],
+        },
+        control: {
+          tag: "控制内核",
+          body: "`OpenedControlWriter` 把每个必须一起生效的变化写成一条 `ControlRecord`：reducer 先校验不变量，再 apply 完整 changes。`drive_agent_v1_turn` 从归约后的 DomainState 选 TaskStage，不靠内存调度表。",
+          owns: ["ControlRecord", "DomainState 归约", "预算 / 等待 / 关闭"],
+          boundary: "模型只能通过工具调用提议；policy 与状态转换由控制面检查。",
+          evidence: ["control-record", "control-reducer", "agent-v1-drive"],
         },
         orch: {
-          tag: "确定性调度",
-          body: "`Orchestrator` 加载 Task，用纯函数 `scheduler::{next_runnable,next_runnable_batch,admit}` 选工作，再调用 `TaskRunner`。没有常驻 worker，也没有额外的规划 LLM。",
-          owns: ["选 Task", "准入与预算", "结算与收敛"],
-          boundary: "同 Turn 在调用者的 async future 中驱动；并行 Branch 是同一 Tokio task 的 futures。",
+          tag: "legacy 调度",
+          body: "legacy 路径的 `Orchestrator` 用纯函数 `scheduler::{next_runnable,next_runnable_batch,admit}` 选 AgentTask，再调用 `TaskRunner`。新 Session 默认的 agent_v1 由控制层驱动 TaskStage，不再进入这条并行 Branch 调度。",
+          owns: ["legacy 选 Task", "准入与预算", "结算与收敛"],
+          boundary: "legacy Session 当前只读；这里的并行 Branch 与默认 120s deadline 只有旧日志 / 测试语义，不是新 Session 的能力。",
           evidence: ["orchestrator-drive", "orchestrator-drive-inner", "scheduler-limits"],
         },
         runner: {
           tag: "执行循环",
           body: "`SingleAgentRunner` 反复调用 `StepExecutor::step`：think 组上下文、调模型；act 处理控制面、审批和普通工具。`completion_gate` 在完成出口把关。",
           owns: ["多步循环", "think / act", "统一完成门禁"],
-          boundary: "预算与重复调用护栏由每个 Task 的 Runner 重新建立，不是整个 Turn 共享。",
+          boundary: "stage 的步数 / token 上限在 TaskPolicy 中冻结，resume 不重算；不是整个 Turn 共享。",
           evidence: ["runner-run", "step-executor", "completion-gate"],
         },
         ctx: {
           tag: "上下文",
-          body: "`ContextBuilder` 从可见事件、摘要 checkpoint、当前目标和失败锚点组装请求；`SummaryService` 生成覆盖旧事件的摘要。用 cl100k_base 估算并留出预算。",
-          owns: ["可见历史选择", "token 预算", "摘要与裁剪"],
-          boundary: "不是向量检索；没有持久化 embedding 参与主路径。摘要文本是不可信历史上下文。",
-          evidence: ["context-builder", "context-budget", "summary-service"],
+          body: "`ContextBuilder` 从可见事件、摘要 checkpoint、当前目标与失败锚点组装请求。agent_v1 先经 `visible_to_model_v1`：Shared 只等于同 thread，Task(t) 只属于当前 Task；`SummaryService` 生成覆盖旧事件的摘要，用 cl100k_base 估算并留出预算。",
+          owns: ["thread 可见性", "token 预算", "摘要与裁剪"],
+          boundary: "不是向量检索；跨 thread 没有旁路，只能读 ContextMaterialized / TaskResultDelivered 边界材料。摘要文本是不可信历史上下文。",
+          evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1"],
         },
         llm: {
           tag: "模型端口",
@@ -307,48 +338,52 @@ const zh: SiteCopy = {
           tag: "工具面",
           body: "`ToolCatalog` 管普通工具和审批规则；`CommandExecutor` 负责 Bash 的进程组、环境、超时与输出。`ToolExecution` 生命周期写入事件流。",
           owns: ["Read / Write / Bash / web_search", "审批分类", "Bash 执行隔离"],
-          boundary: "控制面工具不在这里；审批也不等于 OS 隔离。",
+          boundary: "控制面工具不在这里；审批也不等于 OS 隔离。writer gate 关闭时，agent_v1 的 TaskPolicy 不会授予写工具。",
           evidence: ["tool-catalog", "bash-confirm", "command-exec"],
         },
         state: {
           tag: "状态",
-          body: "`SessionWriter` 先在 writer gate 与租约内追加 JSONL，再更新 SQLite 投影和缓存；`SessionOpener` 负责打开、replay、归一化、restore。`ExecutionStore` 是内存索引。",
-          owns: ["Session 写入协议", "replay / normalization", "pending 派生"],
-          boundary: "JSONL 先落盘；投影失败不回滚已写入的事件。",
-          evidence: ["writer-commit", "session-opener", "opener-normalization"],
+          body: "`SessionWriter` 的 `commit_control` 在同一个 writer gate 内 replay → validate → 追加一条 ControlRecord → 更新投影；`SessionOpener` 负责打开、replay、归一化与 restore。legacy 的 `ExecutionStore` 仍是旧路径的内存索引。",
+          owns: ["Session 写入协议", "ControlRecord reducer / journal", "replay / normalization"],
+          boundary: "JSONL 先落盘；投影失败不回滚已写入的事件；只有一条 ControlRecord 的全部 changes 才是原子的。",
+          evidence: ["writer-commit", "control-reducer", "control-journal", "session-opener"],
         },
         storage: {
           tag: "持久化",
-          body: "`JsonlEventStore` 保存权威事件流；SQLite（schema v4）保存 session meta、writer lease、dedupe 与 workspace session 等索引。",
-          owns: ["JSONL 文件", "SQLite 元数据 / 租约 / 去重", "撕裂尾修复"],
-          boundary: "没有 Turn / Task / Tool 投影表，也没有跨存储事务。",
-          evidence: ["jsonl-store", "sqlite-schema", "writer-projection"],
+          body: "`JsonlEventStore` 保存权威事件流；SQLite（schema v5，新增 execution_profile 与 control_command）保存 session meta、writer lease、dedupe、workspace session 与可重建的控制幂等索引。",
+          owns: ["JSONL 文件", "SQLite 元数据 / 租约 / 去重", "control_command 幂等索引"],
+          boundary: "没有 Turn / Task / Tool 状态表，也没有跨存储事务；control_command 只是派生缓存。",
+          evidence: ["jsonl-store", "sqlite-schema", "control-command", "writer-projection"],
         },
         agentdef: {
-          tag: "静态角色",
-          body: "`AgentDefinition` + `AgentRegistry` 给出 assistant 与 researcher 的指令、工具白名单、预算和 handoff 关系；有效工具还会按 Task 类型与父链求交。",
-          owns: ["assistant / researcher 定义", "工具与预算", "有效工具求交"],
+          tag: "冻结策略",
+          body: "`AgentDefinition` + `AgentRegistry` 给出 assistant 与 researcher 的指令、工具上界、预算与协作上界（`spawn_targets` / `can_handoff_to` / `allowed_workflows`）；唯一交集入口是 `effective_policy`。",
+          owns: ["assistant / researcher 定义", "工具与预算上界", "冻结 InstancePolicy / TaskPolicy"],
           boundary: "没有 `Agent` trait，也没有每 Agent 一个 Runner；`AgentDefinition.model` 当前未被消费。",
-          evidence: ["agent-registry", "effective-tools"],
+          evidence: ["agent-registry", "effective-policy"],
         },
         platform: {
           tag: "平台",
-          body: "配置、AppHome、日志、信号、fault hook 与 `WorkspaceTrustStore`。Workspace Trust 是启动门：按 canonical workspace 精确匹配。",
-          owns: ["配置与 provider 选择", "日志 / signal", "Workspace Trust"],
+          body: "配置、AppHome、日志、信号、fault hook 与 `WorkspaceTrustStore`。`AgentConfig` 还带三个 opt-in agent_v1 gate 与 `ask_all_approvals`，默认全关。",
+          owns: ["配置与 provider 选择", "gate 与审批模式", "Workspace Trust"],
           boundary: "信任记录不是 per-call 授权，也不替代审批或沙箱。",
-          evidence: ["trust-store", "config-defaults"],
+          evidence: ["trust-store", "config-defaults", "agent-gates"],
         },
       },
       runtimeEdges: [
         { from: "cli", to: "turn", label: "submit / resume / answer", kind: "call" },
+        { from: "turn", to: "control", label: "ControlRecord · reducer", kind: "call" },
         { from: "turn", to: "orch", label: "drive(turn, execution)", kind: "call" },
         { from: "turn", to: "host", label: "holds handle", kind: "call" },
+        { from: "control", to: "runner", label: "选 stage → run", kind: "call" },
+        { from: "control", to: "state", label: "apply changes", kind: "state" },
         { from: "orch", to: "runner", label: "run task", kind: "call" },
         { from: "agentdef", to: "runner", label: "definition · tools · budget", kind: "data" },
         { from: "runner", to: "ctx", label: "build visible context", kind: "call" },
         { from: "ctx", to: "llm", label: "ChatRequest / LlmReply", kind: "call" },
         { from: "runner", to: "tools", label: "invoke approved tool", kind: "call" },
         { from: "runner", to: "host", label: "TaskHost: commit · UI", kind: "port" },
+        { from: "host", to: "control", label: "AgentV1TaskHost: commit", kind: "port" },
         { from: "orch", to: "state", label: "load task · settle", kind: "state" },
         { from: "tools", to: "state", label: "claim · finish", kind: "state" },
         { from: "host", to: "state", label: "SessionWriter", kind: "state" },
@@ -358,8 +393,8 @@ const zh: SiteCopy = {
       crateNodes: {
         "agent-contracts": {
           tag: "协议",
-          body: "跨 crate DTO、ID、错误、状态枚举、端口（EventStore、SessionManager、LlmTransport 等）；没有内部依赖。",
-          evidence: ["workspace-cargo", "llm-port"],
+          body: "跨 crate DTO、ID、错误、状态枚举、端口，以及 ControlRecord / WorkScope / TaskStage / policy 这些值类型；没有内部依赖。",
+          evidence: ["workspace-cargo", "llm-port", "control-record"],
         },
         "agent-platform": {
           tag: "基础平台",
@@ -373,8 +408,8 @@ const zh: SiteCopy = {
         },
         "agent-state": {
           tag: "状态策略",
-          body: "replay、normalization、InMemoryExecutionStore、SessionWriter / Opener 与 Workflow 运行态。",
-          evidence: ["writer-commit", "session-opener"],
+          body: "replay、control reducer / journal、budget 校验、normalization、Writer / Opener 与 legacy Workflow 运行态。",
+          evidence: ["writer-commit", "session-opener", "control-reducer"],
         },
         "agent-storage": {
           tag: "持久化实现",
@@ -383,8 +418,8 @@ const zh: SiteCopy = {
         },
         "agent-tools": {
           tag: "工具与边界",
-          body: "ToolCatalog、审批、路径围栏、OS 写沙箱、CommandExecutor 与 web_search。",
-          evidence: ["tool-catalog", "sandbox"],
+          body: "ToolCatalog、审批、路径围栏、OS 写沙箱、CommandExecutor、web_search，以及 writer gate 的 cgroup 进程域。",
+          evidence: ["tool-catalog", "sandbox", "process-domain"],
         },
         "agent-runtime": {
           tag: "执行引擎",
@@ -393,8 +428,8 @@ const zh: SiteCopy = {
         },
         "agent-app": {
           tag: "组合根",
-          body: "App、TurnService、SessionRuntime / SessionHandle、view 与 devtools；装配具体实现。",
-          evidence: ["turn-submit", "agent-registry"],
+          body: "App、TurnService、SessionRuntime / SessionHandle、agent_v1 Turn driver、view 与 devtools；装配具体实现。",
+          evidence: ["turn-submit", "agent-v1-drive"],
         },
         "agent-cli": {
           tag: "入口",
@@ -474,291 +509,328 @@ const zh: SiteCopy = {
       diagramAlt: "场景时序图",
       scenarios: [
         {
-          id: "qa",
-          tab: "普通 Turn",
-          tabMeta: "no tools",
-          title: "一次没有工具的问答",
-          intro: "从输入到终态，一切都在一个 Turn 的 async 调用里发生。",
-          participants: [
-            { id: "u", label: "用户" },
-            { id: "cli", label: "CLI · TurnService" },
-            { id: "orch", label: "Orchestrator" },
-            { id: "run", label: "Runner · StepExecutor" },
-            { id: "ctx", label: "ContextBuilder" },
-            { id: "llm", label: "LlmTransport" },
-            { id: "writer", label: "SessionWriter" },
+          "id": "qa",
+          "tab": "普通 Turn",
+          "tabMeta": "agent_v1 · 无工具",
+          "title": "一次 agent_v1 问答",
+          "intro": "从提交到终态，控制记录是唯一的状态权威。",
+          "participants": [
+            {
+              "id": "u",
+              "label": "用户"
+            },
+            {
+              "id": "cli",
+              "label": "CLI · TurnService"
+            },
+            {
+              "id": "control",
+              "label": "Control writer · reducer"
+            },
+            {
+              "id": "run",
+              "label": "Runner · StepExecutor"
+            },
+            {
+              "id": "ctx",
+              "label": "ContextBuilder"
+            },
+            {
+              "id": "llm",
+              "label": "LlmTransport"
+            },
+            {
+              "id": "writer",
+              "label": "SessionWriter"
+            }
           ],
-          steps: [
+          "steps": [
             {
-              id: "q1",
-              from: "u",
-              to: "cli",
-              kind: "call",
-              arrowLabel: "提交消息",
-              title: "入口接收",
-              detail:
-                "用户输入进入 `TurnService::submit`；内部先取得 `turn_lock`。如果已有 ActiveTurn，这一次提交会得到 SessionBusy。",
-              state: "turn_lock 持有中",
-              event: "user_input",
-              waiting: "无",
+              "id": "q1",
+              "from": "u",
+              "to": "cli",
+              "kind": "call",
+              "arrowLabel": "提交消息",
+              "title": "入口接收",
+              "detail": "`TurnService::submit` 在 `turn_lock` 下读 Session profile；新 Session 是 `agent_v1`，legacy 会在这里得到只读拒绝。",
+              "state": "turn_lock 持有中",
+              "event": "user_input",
+              "waiting": "无"
             },
             {
-              id: "q2",
-              from: "cli",
-              to: "orch",
-              kind: "call",
-              arrowLabel: "drive(turn, execution)",
-              title: "开始驱动",
-              detail:
-                "Turn 与 Root Task 先被创建并置为 Running，随后 `ActiveTurn` 调用 `Orchestrator::drive`。这一步不调用模型。",
-              state: "Turn Running · Root Task Running",
-              event: "turn_lifecycle / task_lifecycle",
-              waiting: "模型步骤",
+              "id": "q2",
+              "from": "cli",
+              "to": "control",
+              "kind": "call",
+              "arrowLabel": "TurnRootStarted",
+              "title": "固定一个 Turn",
+              "detail": "`submit_agent_v1_inner` 先冻结 `TurnGate`、`TurnBudget`、`WorkContract` 与 TaskPolicy；一条 ControlRecord 创建 root WorkScope 与 root TaskStage（首个 Turn 还创建 lead 实例与 main thread）。",
+              "state": "root scope Open · root stage Queued",
+              "event": "control_record",
+              "waiting": "调度"
             },
             {
-              id: "q3",
-              from: "orch",
-              to: "run",
-              kind: "call",
-              arrowLabel: "选 Task · 执行",
-              title: "确定性调度",
-              detail:
-                "Scheduler 选出可运行的 Task；`SingleAgentRunner` 在同一 async future 中开始多步循环。没有常驻 worker 或任务队列。",
-              state: "Task Running",
-              waiting: "Runner",
+              "id": "q3",
+              "from": "control",
+              "to": "run",
+              "kind": "call",
+              "arrowLabel": "select stage → Running",
+              "title": "选出一个 TaskStage",
+              "detail": "`drive_agent_v1_turn` 从归约后的 DomainState 找唯一 Running，或最深的 Queued / Interrupted stage；另一条 ControlRecord 把它转为 Running，再复用 SingleAgentRunner / StepExecutor。",
+              "state": "TaskStage Running",
+              "waiting": "Runner"
             },
             {
-              id: "q4",
-              from: "run",
-              to: "ctx",
-              kind: "call",
-              arrowLabel: "build context",
-              title: "模型看到什么",
-              detail:
-                "`ContextBuilder` 只取当前 Task 可见的事件、摘要 checkpoint、目标与失败锚点，再按 token 预算装配请求。",
-              state: "Context 已构建",
-              waiting: "模型",
+              "id": "q4",
+              "from": "run",
+              "to": "ctx",
+              "kind": "call",
+              "arrowLabel": "build context",
+              "title": "模型看到什么",
+              "detail": "ContextBuilder 只读 `visible_to_model_v1` 允许的内容：同 thread 的 Shared、当前 Task 的 Task(t)、摘要 checkpoint 与显式物化的边界材料。",
+              "state": "Context 已构建",
+              "waiting": "模型"
             },
             {
-              id: "q5",
-              from: "ctx",
-              to: "llm",
-              kind: "call",
-              arrowLabel: "complete_stream(request)",
-              title: "一次 think",
-              detail:
-                "有 UI sink 时走 `complete_stream`；否则走 `complete`。流式只把文本增量送去 UI，usage、工具调用和 finish reason 仍在最终 reply 里。",
-              state: "LLM 调用中",
-              event: "usage",
-              waiting: "模型回复 / 首 token",
+              "id": "q5",
+              "from": "ctx",
+              "to": "llm",
+              "kind": "call",
+              "arrowLabel": "complete_stream(request)",
+              "title": "一次 think",
+              "detail": "有 UI sink 时走 complete_stream；流式只把文本增量送去 UI。`agent_v1_budget_gate` 打开时，调用前还要在 WorkScope 账本里预留 token 并登记 Usage。",
+              "state": "LLM 调用中",
+              "event": "usage",
+              "waiting": "模型回复 / 首 token"
             },
             {
-              id: "q6",
-              from: "llm",
-              to: "run",
-              kind: "return",
-              arrowLabel: "LlmReply",
-              title: "回复回到 Runner",
-              detail:
-                "模型没有给出工具调用。StepExecutor 结束 act；成功调用带来的 usage 被持久化。若配置了验证或计划要求，完成门禁仍须通过。",
-              state: "StepOutcome::Completed（候选）",
-              event: "assistant_message",
-              waiting: "completion gate",
+              "id": "q6",
+              "from": "llm",
+              "to": "run",
+              "kind": "return",
+              "arrowLabel": "LlmReply",
+              "title": "回复回到 Runner",
+              "detail": "模型给出终端文本。StepExecutor 走完成门后把 outcome 交还 driver；这条路径不写 TurnLifecycle / TaskLifecycle 事件。",
+              "state": "StepOutcome::Completed（候选）",
+              "event": "assistant_message",
+              "waiting": "完成门"
             },
             {
-              id: "q7",
-              from: "run",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "提交事件",
-              title: "写下来才算数",
-              detail:
-                "TaskHost 通过 `SessionWriter` 提交消息与 usage。写入失败或投影滞后有各自的处理路径；Runner 不会因为提交失败而静默成功。",
-              state: "事件写入 JSONL",
-              event: "assistant_message / usage",
-              waiting: "settle",
+              "id": "q7",
+              "from": "run",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "提交事件",
+              "title": "写下来才算数",
+              "detail": "AgentV1TaskHost 通过同一个 SessionWriter 追加快照与草稿；控制状态与可见记录进同一份 JSONL，但状态只由控制记录归约。",
+              "state": "事件写入 JSONL",
+              "event": "assistant_message / usage",
+              "waiting": "settle"
             },
             {
-              id: "q8",
-              from: "orch",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "settle Task → Turn",
-              title: "两次提交的结算",
-              detail:
-                "Task 先到 Completed，Turn 再到 Completed —— 是两次独立 commit，不是跨存储事务。这个顺序留下了恢复语义上的窗口，第 05 章会讲。",
-              state: "Turn Completed · Task Completed",
-              event: "turn_lifecycle",
-              waiting: "调用者",
+              "id": "q8",
+              "from": "control",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "close_record（一条 ControlRecord）",
+              "title": "一条记录收尾",
+              "detail": "TransitionTaskStage(Completed) 与 CloseWorkScope 在同一条 ControlRecord；reducer 要么全有，要么全无。Turn 的状态由 root WorkScope 派生，不再分别 settle Turn。",
+              "state": "TaskStage Completed · WorkScope Closed",
+              "event": "control_record",
+              "waiting": "reducer"
             },
             {
-              id: "q9",
-              from: "orch",
-              to: "cli",
-              kind: "return",
-              arrowLabel: "TurnView",
-              title: "返回结果",
-              detail:
-                "`TurnService` 把 TurnView 返回给 CLI；本次 Turn 结束，turn_lock 释放。后续输入会开始一个新的 Turn。",
-              state: "终态",
-              waiting: "无",
-            },
+              "id": "q9",
+              "from": "control",
+              "to": "cli",
+              "kind": "return",
+              "arrowLabel": "TurnView",
+              "title": "返回结果",
+              "detail": "`view_agent_v1` 从归约后的 scope / stage 构造 TurnView，并附上 wait chain、预算与 quarantine 视图；turn_lock 释放。",
+              "state": "终态",
+              "waiting": "无"
+            }
           ],
-          afterword:
-            "这条路径里没有“自动重试一次”的隐藏步骤。模型传输有自己的瞬时错误重试，但它是请求级策略，不是 Task 自动重启。",
-          boundary:
-            "Task 与 Turn 分别 settle。若进程恰好在前一个 commit 之后退出，恢复会看到终态 Task 与未到终态的 Turn；当前路径可能无法把它直接续上。",
-          evidence: ["turn-submit", "runner-run", "step-executor", "writer-commit", "completion-gate"],
+          "afterword": "没有自动重试的隐藏步骤。模型传输自身的瞬时重试仍只是请求级预算；agent_v1 不做 Task 级自动重启，legacy Session 也不会被自动续跑。",
+          "boundary": "控制记录在 fsync 前完全不存在，之后整条生效；但外部工具副作用不在这个原子边界内。",
+          "evidence": [
+            "turn-submit",
+            "turn-lock",
+            "turn-root-started",
+            "agent-v1-drive",
+            "context-visibility-v1",
+            "agent-v1-close",
+            "control-reducer"
+          ]
         },
         {
-          id: "approval",
-          tab: "工具审批",
-          tabMeta: "Bash · human in the loop",
-          title: "Bash 调用：先停下来，再继续",
-          intro: "审批是持久状态机的一部分。模型提出调用并不等于它会被执行。",
-          participants: [
-            { id: "human", label: "用户 · CLI" },
-            { id: "llm", label: "LLM 响应" },
-            { id: "step", label: "StepExecutor" },
-            { id: "catalog", label: "ToolCatalog · Approval" },
-            { id: "service", label: "TurnService" },
-            { id: "writer", label: "SessionWriter" },
-            { id: "command", label: "CommandExecutor" },
+          "id": "approval",
+          "tab": "工具审批",
+          "tabMeta": "Bash · writer gate",
+          "title": "Bash 调用：先停下来，再继续",
+          "intro": "审批仍是持久状态机的一部分。区别是 agent_v1 用控制记录把 TaskStage 置为 Waiting，写工具只有打开 writer gate 才存在。",
+          "participants": [
+            {
+              "id": "human",
+              "label": "用户 · CLI"
+            },
+            {
+              "id": "llm",
+              "label": "LLM 响应"
+            },
+            {
+              "id": "step",
+              "label": "StepExecutor"
+            },
+            {
+              "id": "catalog",
+              "label": "ToolCatalog · Approval"
+            },
+            {
+              "id": "service",
+              "label": "TurnService · control"
+            },
+            {
+              "id": "writer",
+              "label": "SessionWriter"
+            },
+            {
+              "id": "command",
+              "label": "CommandExecutor"
+            }
           ],
-          steps: [
+          "steps": [
             {
-              id: "a1",
-              from: "llm",
-              to: "step",
-              kind: "return",
-              arrowLabel: "tool_call(Bash)",
-              title: "模型提出工具调用",
-              detail:
-                "think 的 LlmReply 里带有 Bash 调用。StepExecutor 按当前 Task、Plan 模式和参数做检查。",
-              state: "模型回复已收到",
-              event: "assistant_message",
-              waiting: "工具计划",
+              "id": "a1",
+              "from": "llm",
+              "to": "step",
+              "kind": "return",
+              "arrowLabel": "tool_call(Bash)",
+              "title": "模型提出工具调用",
+              "detail": "think 的 LlmReply 里带有 Bash 调用。只有 `agent_v1_writer_gate` 打开时 Bash 才会进入 TaskPolicy 的 allowed_tools。",
+              "state": "模型回复已收到",
+              "event": "assistant_message",
+              "waiting": "工具计划"
             },
             {
-              id: "a2",
-              from: "step",
-              to: "catalog",
-              kind: "call",
-              arrowLabel: "plan_calls / decide_call",
-              title: "先确定是否需要人",
-              detail:
-                "有效工具与参数必须合法。Bash 的 ToolSpec 显式声明 `requires_confirmation = true`：不按命令名、AST 或风险分级自动放行。一个响应里有需要审批的调用时，其他调用也会作为整批一起等待。",
-              state: "NeedsApproval",
-              event: "tool_call",
-              waiting: "人工批准",
+              "id": "a2",
+              "from": "step",
+              "to": "catalog",
+              "kind": "call",
+              "arrowLabel": "plan_calls / decide_call",
+              "title": "先确定是否需要人",
+              "detail": "有效工具与参数必须合法。Bash 的 ToolSpec 显式声明 requires_confirmation = true：不按命令名、AST 或风险分级自动放行；一个响应里需要审批时整批一起等。",
+              "state": "NeedsApproval",
+              "event": "tool_call",
+              "waiting": "人工批准"
             },
             {
-              id: "a3",
-              from: "step",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "AwaitingApproval",
-              title: "把等待写进日志",
-              detail:
-                "`request_tool` 写入 ToolLifecycle 快照与 batch 索引。pending 不是一张表，而是从这些事件派生的内存索引。",
-              state: "Turn / Task WaitingForConfirmation · Tool AwaitingApproval",
-              event: "tool_lifecycle",
-              waiting: "人工决定",
+              "id": "a3",
+              "from": "step",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "ToolLifecycle · AwaitingApproval",
+              "title": "把等待写进日志",
+              "detail": "`request_tool` 写入 ToolLifecycle 快照与 batch 索引；ToolLifecycle 是 Audit visibility，不进入模型上下文。pending 从这些事件派生。",
+              "state": "Tool AwaitingApproval",
+              "event": "tool_lifecycle",
+              "waiting": "控制记录"
             },
             {
-              id: "a4",
-              from: "step",
-              to: "human",
-              kind: "pause",
-              arrowLabel: "暂停并请求决定",
-              title: "停下来",
-              detail:
-                "Runner 不再继续这个 Turn。UI 展示调用与参数，等待批准、拒绝或修改后的决定；没有审批过期时间。",
-              state: "等待中",
-              waiting: "用户",
+              "id": "a4",
+              "from": "step",
+              "to": "service",
+              "kind": "call",
+              "arrowLabel": "TransitionTaskStage → Waiting",
+              "title": "TaskStage 进入等待",
+              "detail": "Runner 返回 NeedsConfirmation；`agent_v1_wait` 用一条 ControlRecord 把 TaskStage 转为 Waiting(Approval)，并写入 wait_reason。等待是持久状态，不是 UI 状态。",
+              "state": "Waiting(Approval)",
+              "event": "control_record",
+              "waiting": "人工决定"
             },
             {
-              id: "a5",
-              from: "human",
-              to: "service",
-              kind: "call",
-              arrowLabel: "approve batch",
-              title: "人的决定",
-              detail:
-                "批准是按整批记录的。CLI 目前提交的 `modified_arguments` 是空；底层 API 允许修改参数，因此这仍是一条需要审慎对待的边界。",
-              state: "决定已提交",
-              event: "tool_lifecycle",
-              waiting: "恢复",
+              "id": "a5",
+              "from": "service",
+              "to": "human",
+              "kind": "pause",
+              "arrowLabel": "暂停并请求决定",
+              "title": "停下来",
+              "detail": "本次 submit 返回 pending batch，driver 退出。UI 展示调用与参数，等待批准、拒绝或修改后的决定；审批没有过期时间，deadline 到期会终止 scope。",
+              "state": "等待中",
+              "waiting": "用户"
             },
             {
-              id: "a6",
-              from: "service",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "record_decision → resume",
-              title: "先持久化，再恢复",
-              detail:
-                "决定被写入事件流；恢复创建一个新的 ExecutionId / attempt。审批已经存在，所以不会重新跑完整的 decide_call。",
-              state: "Approved → 新 attempt",
-              event: "tool_lifecycle",
-              waiting: "claim",
+              "id": "a6",
+              "from": "human",
+              "to": "service",
+              "kind": "call",
+              "arrowLabel": "approve / reject batch",
+              "title": "人的决定",
+              "detail": "决定按整批记录。`DecisionInput.modified_arguments` 仍存在，生产 CLI 传 None；底层 API 仍接受改参，这是尚未关闭的边界。",
+              "state": "决定已提交",
+              "event": "tool_lifecycle",
+              "waiting": "恢复"
             },
             {
-              id: "a7",
-              from: "service",
-              to: "command",
-              kind: "call",
-              arrowLabel: "执行已批准 Bash",
-              title: "执行与隔离是两层",
-              detail:
-                "Bash 由 `CommandExecutor` 自己 claim 生命周期。它检查 cwd、清空环境后只注入白名单变量，设置超时与输出上限、独立进程组；OS 写沙箱可用时才应用。",
-              state: "Running",
-              waiting: "命令退出",
+              "id": "a7",
+              "from": "service",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "ToolLifecycle 决定 + ControlRecord",
+              "title": "先持久化，再恢复",
+              "detail": "批准写 ToolLifecycle（Approved）；`resume_agent_v1_approval` 另写一条 ControlRecord 把 TaskStage 从 Waiting 转回 Running，并准备重启 Runner。",
+              "state": "Approved → Running",
+              "event": "control_record",
+              "waiting": "执行"
             },
             {
-              id: "a8",
-              from: "command",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "finish + ToolResult",
-              title: "结果进入事件流",
-              detail:
-                "成功或失败的生命周期、输出、cwd checkpoint 与配对 ToolResult 写入日志。取消或清理确认失败时可能是 OutcomeUnknown，而不是被当成成功。",
-              state: "Succeeded / Failed / OutcomeUnknown",
-              event: "tool_lifecycle / tool_result",
-              waiting: "下一次 think",
+              "id": "a8",
+              "from": "service",
+              "to": "command",
+              "kind": "call",
+              "arrowLabel": "执行已批准 Bash",
+              "title": "writer-effect 的隔离层",
+              "detail": "writer gate 下 Bash 走 writer-effect bridge：注册 cgroup v2 进程域 → admission → CommandExecutor 在域内执行 → 空域证据；没有 cgroup v2 就 fail closed，不会回落 legacy shell。",
+              "state": "Running",
+              "waiting": "命令退出"
             },
             {
-              id: "a9",
-              from: "step",
-              to: "llm",
-              kind: "call",
-              arrowLabel: "下一次 think",
-              title: "模型看到工具结果",
-              detail: "下一轮上下文包含 ToolResult。模型可以继续调用工具，或给出终点回复。",
-              state: "Task Running",
-              waiting: "模型",
+              "id": "a9",
+              "from": "command",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "ToolResult + QuiescenceConfirmed",
+              "title": "结果进入事件流",
+              "detail": "成功或失败的生命周期、输出、cwd checkpoint 与配对 ToolResult 写入日志；只有进程域被确认空，才能进入干净终态，否则 OutcomeUnknown + quarantine。",
+              "state": "Succeeded / Failed / OutcomeUnknown",
+              "event": "tool_lifecycle / tool_result",
+              "waiting": "下一次 think"
             },
             {
-              id: "a10",
-              from: "step",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "completion gate → settle",
-              title: "按门禁收尾",
-              detail:
-                "没有待处理工具后，completion gate 检查验证与已接受计划；通过才会走 Task、Turn 的两次 settle。",
-              state: "Task / Turn Completed",
-              event: "turn_lifecycle",
-              waiting: "返回 TurnView",
-            },
+              "id": "a10",
+              "from": "step",
+              "to": "service",
+              "kind": "commit",
+              "arrowLabel": "completion gate → close_record",
+              "title": "按门禁收尾",
+              "detail": "没有待处理工具且通过完成门后，close_record 用一条 ControlRecord 结束 stage 与 scope；TurnView 返回。",
+              "state": "TaskStage / WorkScope Closed",
+              "event": "control_record",
+              "waiting": "返回 TurnView"
+            }
           ],
-          afterword:
-            "被拒绝的调用写 Rejected ToolResult；取消时 Running 工具会保守落到 OutcomeUnknown。没有 reconcile，resume 路径不会把它带过去重新执行。",
-          boundary:
-            "批准只回答“允许做吗”，并不使 Bash 获得读隔离、网络隔离或完整资源限制。审批通过后的执行仍在下一层沙箱与进程控制下。",
-          evidence: ["bash-confirm", "approval-confined", "tool-status", "command-exec", "writer-commit"],
-        },
+          "afterword": "被拒绝的调用写 Rejected ToolResult；取消 / 清理未知的 Running 工具落 OutcomeUnknown，必须显式 reconcile。没有自动重试。",
+          "boundary": "审批回答“允许做吗”，不是 OS 隔离。writer gate 只放开写策略；Bash 的进程域与 OS 写沙箱是另一层，读和网络仍没有隔离。",
+          "evidence": [
+            "bash-confirm",
+            "approval-confined",
+            "tool-status",
+            "command-exec",
+            "writer-effect",
+            "process-domain",
+            "agent-v1-close"
+          ]
+        }
       ],
     },
     plan: {
@@ -822,454 +894,1011 @@ const zh: SiteCopy = {
     },
   },
   collaboration: {
-    header: {
-      index: "04",
-      kicker: "协作 / TASK TREE",
-      title: "看起来像多 Agent，其实是一棵 Task 树",
-      lede: "Handoff、Delegation、Fork、Workflow 共享同一份事件历史、同一个进程和同一个 Store。变化的是 Task 父子关系、有效工具和结果如何回到父级，不是多出来几个常驻 Agent。",
+    "header": {
+      "index": "04",
+      "kicker": "协作 / WORK SCOPE TREE",
+      "title": "不是常驻 Agent，是一棵 WorkScope 树",
+      "lede": "agent_v1 把身份、等待和上下文分开：AgentInstance 有 thread，WorkScope 管等待、预算与交付，TaskStage 只活在一个阶段。spawn、handoff、workflow 都在同一份 JSONL 里，而且先过默认关闭的 agent_v1_multi_agent_gate。"
     },
-    explorer: {
-      title: "四种改变任务树的方式",
-      description: "选一种。图只画任务关系；工具求交、合并与边界写在旁边。",
-      modeLabel: "协作方式",
-      resultLabel: "实际发生什么",
-      caveatLabel: "边界",
-      diagramAlt: "协作拓扑图",
-      modes: [
+    "explorer": {
+      "title": "四种协作拓扑，只有三种是新路径",
+      "description": "选一种。图只画 scope / stage / thread 的关系；有效策略、预算与边界写在旁边。",
+      "modeLabel": "协作方式",
+      "resultLabel": "实际发生什么",
+      "caveatLabel": "边界",
+      "diagramAlt": "协作拓扑图",
+      "modes": [
         {
-          id: "handoff",
-          label: "Handoff",
-          badge: "默认可达",
-          badgeTone: "commit",
-          summary: "`transfer_to_agent` 在同一个 Turn 里把根链 Task 换成一个新角色。",
-          direction: "LR",
-          nodes: [
-            { id: "old", label: "旧 Root Task", tone: "human" },
-            { id: "new", label: "Handoff Task", tone: "model" },
+          "id": "spawn",
+          "label": "Spawn",
+          "badge": "gate 默认关",
+          "badgeTone": "warn",
+          "summary": "`spawn_agent` 为子任务开 child WorkScope、新 Worker thread 与新 AgentInstance；父 TaskStage 等它一次交付。",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "parent",
+              "label": "父 TaskStage · Waiting(Children)",
+              "tone": "model"
+            },
+            {
+              "id": "child",
+              "label": "child WorkScope · Worker thread",
+              "tone": "neutral"
+            },
+            {
+              "id": "result",
+              "label": "TaskResultDelivered · 一次 ToolResult",
+              "tone": "commit"
+            }
           ],
-          edges: [{ from: "old", to: "new", label: "transfer_to_agent · 同 Turn", kind: "call" }],
-          bullets: [
-            "入口是模型调用 `transfer_to_agent`；`StepExecutor` 返回 `TaskOutcome::Transferred`，由 Orchestrator 校验根链与能力后创建 `TaskKind::Handoff`。",
-            "旧 Task 被标记为 HandedOff；`Turn.root_task_id` 指向新 Task。没有新 Session，也没有新进程。",
-            "新角色使用自己的指令和工具，但有效工具是沿交接链取交集。默认 assistant 可以 handoff 给 researcher。",
+          "edges": [
+            {
+              "from": "parent",
+              "to": "child",
+              "label": "spawn_agent · SpawnCommitted",
+              "kind": "call"
+            },
+            {
+              "from": "child",
+              "to": "result",
+              "label": "WorkScopeClosed",
+              "kind": "state"
+            }
           ],
-          caveat: "Handoff 总数上限 4、深度上限 3；只有根链 Task 可以发起。它不是并行协作，也没有独立权限域。",
-          evidence: ["scheduler-limits", "effective-tools", "task-kind"],
+          "bullets": [
+            "入口是 `spawn_agent`，只有 policy 里的 `allowed_tools`、`spawn_targets` 都允许才通过。`SpawnCommitted` 一条控制记录同时建 Worker instance / thread、child WorkScope（带 WorkContract）、首个 stage 与预算预留，并把父 TaskStage 置为 `Waiting(Children)`。",
+            "新 thread 只含自己的 WorkContract、当前工具结果与显式 `ContextMaterialized`；看不到父 thread 原文。子 scope 的终态只交付一次，`TaskResultDelivered` 同时是父 spawn 调用的 ToolResult。",
+            "`agent_v1_multi_agent_gate` 默认关闭：默认 assistant 的 spawn_agent 会被裁掉。开启后 spawn_targets 也只有 researcher；新 policy 由 `effective_policy` 与父 policy 求交。"
+          ],
+          "caveat": "没有并行写：一个 Session 同时至多一个 Running TaskStage；同一响应里多个 spawn 会整批拒绝。深度默认 3、Turn 内 AgentInstance 上限 8。",
+          "evidence": [
+            "agent-gates",
+            "spawn-committed",
+            "context-materialized",
+            "turn-limits",
+            "effective-policy"
+          ]
         },
         {
-          id: "delegation",
-          label: "Delegation",
-          badge: "默认不可达",
-          badgeTone: "warn",
-          summary: "父 Task 等待子 Task；子结果以 ToolResult 回到父模型，不创建 Aggregator Agent。",
-          direction: "LR",
-          nodes: [
-            { id: "parent", label: "父 Task", tone: "model" },
-            { id: "child1", label: "Delegation Task", tone: "neutral" },
-            { id: "child2", label: "Delegation Task", tone: "neutral" },
+          "id": "handoff",
+          "label": "Handoff",
+          "badge": "gate 默认关",
+          "badgeTone": "warn",
+          "summary": "`transfer_to_agent` 只在 root / main thread 换一个 stage：同 WorkScope、同 thread、新 TaskStage、新 Handoff instance。",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "old",
+              "label": "旧 TaskStage → HandedOff",
+              "tone": "model"
+            },
+            {
+              "id": "new",
+              "label": "新 TaskStage · 新 Handoff instance",
+              "tone": "human"
+            }
           ],
-          edges: [
-            { from: "parent", to: "child1", label: "delegate_task", kind: "call" },
-            { from: "parent", to: "child2", label: "delegate_task", kind: "call" },
+          "edges": [
+            {
+              "from": "old",
+              "to": "new",
+              "label": "transfer_to_agent · HandoffCommitted",
+              "kind": "call"
+            }
           ],
-          bullets: [
-            "`delegate_task` 在一个 commit 中把父 Task 置为 WaitingForChildren，创建子 Task；最后一个合法子任务结束前，父不会恢复。",
-            "每个子结果会变成父的 delegate ToolResult，由父模型继续综合；没有单独的聚合器 Agent，也没有父子间 RPC。",
-            "运行时支持，默认产品路径却不暴露：assistant 有 `can_delegate=true`，但工具列表中没有 `delegate_task`；需要自定义 AgentDefinition / Registry。",
+          "bullets": [
+            "入口是模型调用 `transfer_to_agent`，只有 root WorkScope 的 stage 能发起。一条 `HandoffCommitted` 把旧 TaskStage 标为 `HandedOff`，同时在同一 WorkScope 建新 TaskStage 与新 Handoff instance；不新建 scope、不新开 thread、不产生 TaskResult。",
+            "`WorkContract` 与 BudgetLedger 属于同一个 WorkScope，不复制、不重置；新 TaskPolicy = frozen(target) ∩ 旧 TaskPolicy ∩ TurnGate，权限只能收紧。",
+            "同 thread 的 Shared 对话历史还在，但旧 stage 的 Task(t) 工具过程不会自动可见；交接必须带一段有界 handoff_note。"
           ],
-          caveat: "Delegation 深度上限 3，同时活动子 Task 上限 4；父子共享 workspace、Sandbox、Store 与 transport。",
-          evidence: ["delegation-depth", "effective-tools", "control-plane", "agent-registry"],
+          "caveat": "只有 root stage 能 Handoff；Worker / WorkflowNode 只能 spawn 返回。默认 multi-agent gate 关闭；`max_handoffs` 默认 4。",
+          "evidence": [
+            "agent-gates",
+            "handoff-committed",
+            "effective-policy",
+            "turn-limits"
+          ]
         },
         {
-          id: "fork",
-          label: "Fork",
-          badge: "默认可达",
-          badgeTone: "commit",
-          summary: "`fork_tasks` 创建 1–4 个 Branch；两个以上才并行，并在同一 Tokio task 里加入同一个批处理。",
-          direction: "TB",
-          nodes: [
-            { id: "parent", label: "父 Task", tone: "model" },
-            { id: "a", label: "Branch A", tone: "neutral" },
-            { id: "b", label: "Branch B", tone: "neutral" },
-            { id: "c", label: "Branch C", tone: "neutral" },
-            { id: "d", label: "Branch D", tone: "neutral" },
-            { id: "merge", label: "Merge gate", tone: "commit" },
+          "id": "workflow",
+          "label": "Workflow",
+          "badge": "固定流程",
+          "badgeTone": "neutral",
+          "summary": "`run_workflow` 启动一个不调 LLM 的 WorkflowRun；每个 node 都新建自己的 Worker thread 与 child WorkScope。",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "initiator",
+              "label": "发起 TaskStage · main thread",
+              "tone": "model"
+            },
+            {
+              "id": "run",
+              "label": "WorkflowRun 控制器",
+              "tone": "human"
+            },
+            {
+              "id": "node1",
+              "label": "node WorkScope · Worker thread",
+              "tone": "neutral"
+            },
+            {
+              "id": "node2",
+              "label": "node WorkScope · Worker thread",
+              "tone": "neutral"
+            },
+            {
+              "id": "terminal",
+              "label": "run terminal → 交付一次",
+              "tone": "commit"
+            }
           ],
-          edges: [
-            { from: "parent", to: "a", label: "fork", kind: "call" },
-            { from: "parent", to: "b", label: "fork", kind: "call" },
-            { from: "parent", to: "c", label: "fork", kind: "call" },
-            { from: "parent", to: "d", label: "fork", kind: "call" },
-            { from: "a", to: "merge", label: "result", kind: "merge" },
-            { from: "b", to: "merge", label: "result", kind: "merge" },
-            { from: "c", to: "merge", label: "result", kind: "merge" },
-            { from: "d", to: "merge", label: "result", kind: "merge" },
+          "edges": [
+            {
+              "from": "initiator",
+              "to": "run",
+              "label": "run_workflow",
+              "kind": "call"
+            },
+            {
+              "from": "run",
+              "to": "node1",
+              "label": "WorkflowStarted",
+              "kind": "call"
+            },
+            {
+              "from": "node1",
+              "to": "node2",
+              "label": "WorkflowAdvanced",
+              "kind": "state"
+            },
+            {
+              "from": "node2",
+              "to": "terminal",
+              "label": "terminal → TaskResultDelivered",
+              "kind": "state"
+            }
           ],
-          bullets: [
-            "只有一个 Branch 时走普通串行调度；两个以上才进入 `drive_parallel_batch`。多个 Branch 的 futures 在同一个 Tokio task 里 `join_all`，通过单个 committer 串行提交；没有 `tokio::spawn`、独立线程或新进程。",
-            "MergePolicy 支持 All / Any / FirstSuccess；FirstSuccess 会持久化 winner 并取消落败的兄弟。",
-            "每个 Branch 的预算、Guard 重新建立；共享 workspace、Sandbox、ToolCatalog、ExecutionStore 与 transport。",
+          "bullets": [
+            "`run_workflow` 只允许 root / main thread 的 stage，且 workflow id 必须在 `allowed_workflows`。`WorkflowStarted` 冻结输入快照并建首节点 scope / worker；中间 node 结果只进 WorkflowRun 控制器。",
+            "WorkflowDef 仍是静态 Sequential / Loop（内置 research_summary）。每个节点都有新 AgentInstance / thread / child WorkScope；策略按 effective_policy 与发起 stage 求交。",
+            "节点失败 fail-fast；只有 WorkflowRun 到达 terminal，才用一次 TaskResultDelivered 把最终结果交回发起 Task，并结算它的预算。"
           ],
-          caveat: "单 Branch 不走多 Branch 的合并与默认 120 秒 deadline。并行批次有默认 deadline；取消也不能先写终态再丢下仍在运行的 future。",
-          evidence: ["fork-range", "branch-deadline", "scheduler-limits"],
+          "caveat": "不是任意 DAG，也不是 LLM planner。默认 multi_agent_gate 关闭；WorkflowRun 本身不调模型，也不算 AgentInstance。",
+          "evidence": [
+            "agent-gates",
+            "workflow-started",
+            "workflow-advanced",
+            "workflow-builtin",
+            "effective-policy"
+          ]
         },
         {
-          id: "workflow",
-          label: "Workflow",
-          badge: "内置一条",
-          badgeTone: "neutral",
-          summary: "Controller Root Task 不调用 LLM，只推进一个带游标的 Sequential / Loop 节点序列。",
-          direction: "LR",
-          nodes: [
-            { id: "ctrl", label: "Root controller", tone: "human" },
-            { id: "n1", label: "WorkflowNode", tone: "model" },
-            { id: "n2", label: "WorkflowNode", tone: "model" },
+          "id": "legacy-fork",
+          "label": "Legacy Fork",
+          "badge": "只读历史",
+          "badgeTone": "neutral",
+          "summary": "旧的 fork_tasks、delegate_task 与并行 Branch 仍能从旧日志读出，但新 Session 不再写入：legacy 在此 build 里只读。",
+          "direction": "TB",
+          "nodes": [
+            {
+              "id": "parent",
+              "label": "Legacy Root Task",
+              "tone": "model"
+            },
+            {
+              "id": "a",
+              "label": "Branch A",
+              "tone": "neutral"
+            },
+            {
+              "id": "b",
+              "label": "Branch B",
+              "tone": "neutral"
+            },
+            {
+              "id": "c",
+              "label": "Branch C",
+              "tone": "neutral"
+            },
+            {
+              "id": "d",
+              "label": "Branch D",
+              "tone": "neutral"
+            },
+            {
+              "id": "merge",
+              "label": "Merge gate",
+              "tone": "commit"
+            }
           ],
-          edges: [
-            { from: "ctrl", to: "n1", label: "step", kind: "call" },
-            { from: "n1", to: "n2", label: "next", kind: "call" },
+          "edges": [
+            {
+              "from": "parent",
+              "to": "a",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "parent",
+              "to": "b",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "parent",
+              "to": "c",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "parent",
+              "to": "d",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "a",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            },
+            {
+              "from": "b",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            },
+            {
+              "from": "c",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            },
+            {
+              "from": "d",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            }
           ],
-          bullets: [
-            "WorkflowDef 只支持静态 Sequential / Loop；内置 `research_summary`：researcher → assistant。",
-            "控制器按 cursor 创建 `TaskKind::WorkflowNode`；节点仍是普通 Task，走同一个 Runner，不是新的图执行引擎。",
-            "WorkflowNode 的工具直接使用目标 Agent 的集合，不像普通 Handoff 那样沿父链求交；节点不能 Handoff，但可创建 Delegation / Fork。",
+          "bullets": [
+            "`TaskKind::Branch`、MergePolicy 与同一 Tokio task 里的并行 futures 是 86f314e 的 legacy 语义；`agent_v1` 不提供 fork_tasks，强行调用会被拒绝。",
+            "legacy Session 的写入路径已关闭：打开只给只读事件快照，不拿 writer lease、不修投影、不做 normalization 写入。",
+            "旧 delegate_task 也只在 legacy 只读视图里；新的 spawn 用 child WorkScope 与一次性 Worker thread 替代它。"
           ],
-          caveat: "这是范围有限的顺序/循环控制器，不是通用 DAG；节点工具继承的不对称是当前实现，不应假定成统一规则。",
-          evidence: ["workflow-builtin", "task-kind", "effective-tools"],
+          "caveat": "只用于读懂旧日志，不代表当前可执行能力。回退旧二进制需要升级前备份，旧二进制也读不了 schema v5 的新存储。",
+          "evidence": [
+            "profile-decision",
+            "legacy-cutover",
+            "fork-range",
+            "branch-deadline",
+            "delegation-depth"
+          ]
+        }
+      ]
+    },
+    "formula": {
+      "title": "有效 policy 只做交集",
+      "expression": "Root = instancePolicy ∩ TurnGate · Spawn / Handoff / WorkflowNode = target ∩ predecessor ∩ TurnGate",
+      "cases": [
+        {
+          "kind": "Root",
+          "rule": "lead 的 InstancePolicy ∩ 新 TurnGate；首次 Turn 冻结定义快照。"
         },
+        {
+          "kind": "Spawn",
+          "rule": "目标 definition 冻结后与父 TaskPolicy 求交；writer_capable 只可能收紧。"
+        },
+        {
+          "kind": "Handoff",
+          "rule": "同一 WorkScope 内新 Task 与新 Handoff instance；target ∩ 旧 TaskPolicy ∩ TurnGate。"
+        },
+        {
+          "kind": "WorkflowNode",
+          "rule": "每个节点新建 child WorkScope / Worker thread；同样 target ∩ predecessor ∩ TurnGate。"
+        }
       ],
+      "caveat": "`agent_v1_multi_agent_gate` 默认关闭，先剥掉 spawn_agent / transfer_to_agent / run_workflow；`agent_v1_writer_gate` 关闭时不会授予写工具。legacy 的 effective_tools 与 can_delegate 不再服务新路径。",
+      "evidence": [
+        "effective-policy",
+        "agent-gates",
+        "agent-registry",
+        "control-plane"
+      ]
     },
-    formula: {
-      title: "有效工具按 Task 类型求交",
-      expression: "Root = definition.tools · Handoff / Delegation / Branch = parent ∩ target · WorkflowNode = target",
-      cases: [
-        { kind: "Root", rule: "使用 AgentDefinition.tools。" },
-        { kind: "Handoff", rule: "沿交接链与目标工具求交；旧能力不会凭空扩大。" },
-        { kind: "Delegation / Branch", rule: "父有效工具与目标工具的交集。" },
-        { kind: "WorkflowNode", rule: "直接使用目标 Agent 的工具集合（当前实现的不对称）。" },
+    "limits": {
+      "title": "上限属于整个 Turn，或一次 stage",
+      "stats": [
+        {
+          "value": "8",
+          "label": "Turn 内 AgentInstance 上限",
+          "note": "TurnLimits.max_agents"
+        },
+        {
+          "value": "3",
+          "label": "spawn 深度",
+          "note": "max_spawn_depth"
+        },
+        {
+          "value": "4",
+          "label": "handoff 次数",
+          "note": "max_handoffs"
+        },
+        {
+          "value": "1",
+          "label": "同时 Running 的 TaskStage",
+          "note": "单 Session 串行"
+        },
+        {
+          "value": "48",
+          "label": "默认 max_steps / stage",
+          "note": "来自 AgentConfig"
+        },
+        {
+          "value": "off",
+          "label": "multi-agent gate 默认值",
+          "note": "AC-21 建议保持关闭"
+        }
       ],
-      caveat:
-        "`can_delegate`、`can_handoff_to` 与工具白名单是不同约束。默认 assistant 没有 `delegate_task`，所以“运行时支持 Delegation”不等于“默认对话里可以触发”。",
-      evidence: ["effective-tools", "agent-registry", "control-plane"],
+      "note": "这些上限随 TurnLimits 冻结在 Turn；预算、步数与 deadline 走 WorkScope 的 BudgetLedger / TaskPolicy，默认 agent_v1 deadline 未设置。",
+      "evidence": [
+        "turn-limits",
+        "agent-gates",
+        "config-defaults",
+        "ac21-record"
+      ]
     },
-    limits: {
-      title: "上限是每个 Task 的护栏",
-      stats: [
-        { value: "4", label: "handoff 总次数", note: "MAX_HANDOFFS" },
-        { value: "3", label: "handoff / delegation 深度", note: "两个独立常量" },
-        { value: "4", label: "同时活动子 Task", note: "MAX_PARALLEL_TASKS" },
-        { value: "1–4", label: "Fork 分支数", note: "2+ 才并行" },
-        { value: "120s", label: "并行 Branch 默认 deadline", note: "单 Branch 不套用" },
-        { value: "per Task", label: "步数 / token / 工具预算", note: "不是整个 Turn 共享" },
-      ],
-      note: "这些上限由调度器校验；它们不会阻止单个工具运行得比预期久，执行超时另有 CommandPolicy。",
-      evidence: ["scheduler-limits", "delegation-depth", "branch-deadline", "fork-range", "config-defaults"],
-    },
-    stateMachine: {
-      title: "Task 状态机：暂停不是结束",
-      body: "`Interrupted` 不是 Task 的终态；它可以在显式恢复时回到 Running（或先回到 Queued，再进入并行批次）。`Completed / Failed / Cancelled` 才是终态。完整转换表在 `agent-state`，这里的图由同一张表生成。",
-      note: "并发与恢复语义的关键：Waiting 状态表示有东西没回来；Interrupted 表示进程此刻不在了，但它仍可被恢复。",
-      evidence: ["task-status", "task-transitions"],
-    },
+    "stateMachine": {
+      "title": "TaskStage 状态机：Waiting 不是结束",
+      "body": "`TaskStageStatus` 有 8 个值；Waiting 带 `wait_reason`（Children / Approval / Answer / ToolReconcile / WorkspaceQuarantine），`HandedOff` 是换 stage 的结束但不是 result。legacy 的 9 值 AgentTaskStatus 只用于旧日志只读。",
+      "note": "完整转换表在 `agent-state::execution::state` 的 TASK_STAGE；Queued 只能向 Running / Cancelled，终态之后不可变。",
+      "evidence": [
+        "task-stage-transitions",
+        "task-stage",
+        "task-status"
+      ]
+    }
   },
   state: {
-    header: {
-      index: "05",
-      kicker: "状态与恢复 / TRUTH & RECOVERY",
-      title: "什么算事实，崩了以后留下什么",
-      lede: "这里最容易把“有数据库”误认为“数据库保存状态”。在这个 runtime 里，事件日志才是权威；SQLite 让查询和接管更快，但可以落后、可以重建，也不能和 JSONL 共享一个事务。",
+    "header": {
+      "index": "05",
+      "kicker": "状态与恢复 / TRUTH & RECOVERY",
+      "title": "什么算事实，崩了以后留下什么",
+      "lede": "这里最容易把“有数据库”误认为“数据库保存状态”。在这个 runtime 里，JSONL 里的控制记录才是权威；SQLite 可以落后、可以重建，也不能和 JSONL 共享一个事务。"
     },
-    persistence: {
-      title: "写入与打开：两条协议",
-      description: "同一个 Session 有两条关键路径。写入先追加权威日志；打开先修复并对齐，再从日志重建内存。",
-      tabLabel: "选择流程",
-      panels: [
+    "persistence": {
+      "title": "写入与打开：三条协议",
+      "description": "同一个 Session 有三条关键路径：writer gate、agent_v1 的 ControlRecord 归约，以及先看 execution_profile 的打开流程。打开不是 resume。",
+      "tabLabel": "选择流程",
+      "panels": [
         {
-          id: "write",
-          label: "写入",
-          title: "SessionWriter::commit",
-          body: "正常写入从 TaskHost / TurnService 发出 EventDraft 开始。写入顺序与服务的结果语义有关。",
-          flow: {
-            direction: "TB",
-            nodes: [
-              { id: "caller", label: "TaskHost / TurnService", tone: "neutral" },
-              { id: "writer", label: "SessionWriter", tone: "model" },
-              { id: "gate", label: "writer gate · lease / dedupe", tone: "warn" },
-              { id: "jsonl", label: "JsonlEventStore · append + fsync", tone: "commit" },
-              { id: "project", label: "SQLite projection · EventCache", tone: "model" },
-              { id: "observe", label: "CommitObserver · UI", tone: "neutral" },
+          "id": "write",
+          "label": "写入",
+          "title": "SessionWriter · writer gate",
+          "body": "默认的控制写入先 replay 当前日志并 validate，再把整条 ControlRecord 追加；可见事件（AssistantMessage / ToolResult 等）仍写入同一个事件流。",
+          "flow": {
+            "direction": "TB",
+            "nodes": [
+              {
+                "id": "caller",
+                "label": "TaskHost / TurnService",
+                "tone": "neutral"
+              },
+              {
+                "id": "writer",
+                "label": "SessionWriter",
+                "tone": "model"
+              },
+              {
+                "id": "gate",
+                "label": "writer gate · lease / dedupe",
+                "tone": "warn"
+              },
+              {
+                "id": "jsonl",
+                "label": "JsonlEventStore · append + fsync",
+                "tone": "commit"
+              },
+              {
+                "id": "project",
+                "label": "SQLite projection · EventCache",
+                "tone": "model"
+              },
+              {
+                "id": "observe",
+                "label": "CommitObserver · UI",
+                "tone": "neutral"
+              }
             ],
-            edges: [
-              { from: "caller", to: "writer", label: "commit(drafts)", kind: "call" },
-              { from: "writer", to: "gate", label: "begin_writer_commit", kind: "call" },
-              { from: "gate", to: "jsonl", label: "known keys checked", kind: "state" },
-              { from: "jsonl", to: "project", label: "events committed", kind: "state" },
-              { from: "project", to: "observe", label: "publish after apply", kind: "call" },
-            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "writer",
+                "label": "commit(drafts)",
+                "kind": "call"
+              },
+              {
+                "from": "writer",
+                "to": "gate",
+                "label": "begin_writer_commit",
+                "kind": "call"
+              },
+              {
+                "from": "gate",
+                "to": "jsonl",
+                "label": "known keys checked",
+                "kind": "state"
+              },
+              {
+                "from": "jsonl",
+                "to": "project",
+                "label": "events committed",
+                "kind": "state"
+              },
+              {
+                "from": "project",
+                "to": "observe",
+                "label": "publish after apply",
+                "kind": "call"
+              }
+            ]
           },
-          bullets: [
+          "bullets": [
             "writer gate 在同一个持有期内完成续约、JSONL 追加和投影写入；旧 writer 的下一次提交会被 epoch 拒绝。",
-            "JSONL 已经追加成功后，即使 SQLite 投影失败，commit 仍返回成功但携带 `projection_error` 并把 health 标成 stale；下次提交或打开再补。",
-            "JSONL 的多条记录不是数据库式事务；撕裂尾会在后续写入前截断或恢复。SQLite 丢失时，元数据可从 JSONL header 回补一部分。",
+            "JSONL 已追加成功后 SQLite 投影失败，commit 返回 `projection_error` 并标 stale；`agent_v1` 的 `commit_control` 还会在写入前 replay 日志并 validate 整条记录。",
+            "多条 JSONL 记录不是数据库事务；撕裂尾会在后续写入前截断或恢复。SQLite 丢失时，元数据可从 JSONL header 回补一部分。"
           ],
-          evidence: ["writer-commit", "writer-projection", "jsonl-append", "sqlite-schema"],
+          "evidence": [
+            "writer-commit",
+            "writer-projection",
+            "jsonl-append",
+            "sqlite-schema"
+          ]
         },
         {
-          id: "recover",
-          label: "打开与恢复",
-          title: "SessionOpener::open",
-          body: "打开不是 resume：它先拿到一致状态，之后是否继续由用户明确决定。",
-          flow: {
-            direction: "TB",
-            nodes: [
-              { id: "runtime", label: "SessionRuntime → SessionOpener", tone: "model" },
-              { id: "state", label: "session meta · writer lease", tone: "warn" },
-              { id: "align", label: "align / repair projection", tone: "neutral" },
-              { id: "load", label: "load all JSONL → replay", tone: "commit" },
-              { id: "norm", label: "plan_normalization", tone: "warn" },
-              { id: "restore", label: "restore + pending + cache", tone: "commit" },
-              { id: "report", label: "RecoveryReport", tone: "neutral" },
+          "id": "control",
+          "label": "控制记录",
+          "title": "ControlRecord：控制状态的事务单位",
+          "body": "`agent_v1` 不写多条 lifecycle 事件，而是提交一条带 `changes` 数组的 `ControlRecord`；reducer 先全量校验，再原子应用。",
+          "flow": {
+            "direction": "TB",
+            "nodes": [
+              {
+                "id": "snapshot",
+                "label": "OpenedControlWriter · replay_control_events",
+                "tone": "neutral"
+              },
+              {
+                "id": "validate",
+                "label": "validate_state",
+                "tone": "warn"
+              },
+              {
+                "id": "journal",
+                "label": "ControlJournal · command_key 幂等",
+                "tone": "warn"
+              },
+              {
+                "id": "record",
+                "label": "一条 ControlRecord → JSONL",
+                "tone": "commit"
+              },
+              {
+                "id": "reduce",
+                "label": "apply_control_record",
+                "tone": "model"
+              },
+              {
+                "id": "state",
+                "label": "DomainState · turn / scope / stage / ledger",
+                "tone": "commit"
+              },
+              {
+                "id": "view",
+                "label": "AgentV1TurnView",
+                "tone": "neutral"
+              }
             ],
-            edges: [
-              { from: "runtime", to: "state", label: "open", kind: "call" },
-              { from: "state", to: "align", label: "lease", kind: "call" },
-              { from: "align", to: "load", label: "consistent log", kind: "call" },
-              { from: "load", to: "norm", label: "ReplayState", kind: "state" },
-              { from: "norm", to: "restore", label: "final events", kind: "state" },
-              { from: "restore", to: "report", label: "ready", kind: "return" },
-            ],
+            "edges": [
+              {
+                "from": "snapshot",
+                "to": "validate",
+                "label": "rebuild",
+                "kind": "call"
+              },
+              {
+                "from": "validate",
+                "to": "journal",
+                "label": "invariants ok",
+                "kind": "call"
+              },
+              {
+                "from": "journal",
+                "to": "record",
+                "label": "prepare",
+                "kind": "call"
+              },
+              {
+                "from": "record",
+                "to": "reduce",
+                "label": "one record",
+                "kind": "state"
+              },
+              {
+                "from": "reduce",
+                "to": "state",
+                "label": "all changes or none",
+                "kind": "state"
+              },
+              {
+                "from": "state",
+                "to": "view",
+                "label": "projection",
+                "kind": "return"
+              }
+            ]
           },
-          bullets: [
-            "`plan_normalization` 把运行时留下的 Running Turn / Task 折成 Interrupted；Running 工具通常会降为 OutcomeUnknown 并补结果记录；缺生命周期、缺结果的工具也有各自的归一化路径。",
-            "`restore` 只重建内存索引、pending、cache 和 workflow 状态，不重新发请求。模型上下文要等下一次 think 才由 ContextBuilder 重建。",
-            "打开后用户可以选择 resume / resume_approved_only / reconcile。带未解决 OutcomeUnknown 的路径会先被门禁挡住，避免自动重放副作用。",
+          "bullets": [
+            "`ControlRecord` 有 transition_id、command_key、cause、turn_id、source_stage_id、context_thread_id、changes。`TurnRootStarted` / `SpawnCommitted` / `HandoffCommitted` / `WorkflowStarted` / `WorkflowAdvanced` / `TaskResultDelivered` 都是 changes 的变体。",
+            "`commit_control` 在 writer gate 内重读最新日志、replay 并 `validate_state`，然后只 append 这一条记录；`control_command` 是 (command_key → transition) 的可重建幂等索引。",
+            "同 key 同 digest 的重试返回旧结果（Duplicate）；同 key 不同 payload 是 Conflict。reducer 不会把半条 changes 应用出去。"
           ],
-          evidence: ["session-opener", "opener-normalization", "writer-commit"],
+          "evidence": [
+            "control-record",
+            "control-reducer",
+            "control-journal",
+            "control-command"
+          ]
         },
+        {
+          "id": "recover",
+          "label": "打开 / profile",
+          "title": "SessionOpener · decide_profile",
+          "body": "打开先决定 Session 的 execution profile，再在两条路径之间二选一；可写路径才需要 lease。",
+          "flow": {
+            "direction": "TB",
+            "nodes": [
+              {
+                "id": "runtime",
+                "label": "SessionRuntime::open",
+                "tone": "model"
+              },
+              {
+                "id": "decide",
+                "label": "decide_profile(JSONL header, SQLite)",
+                "tone": "warn"
+              },
+              {
+                "id": "v1",
+                "label": "SessionOpener::open_agent_v1_control",
+                "tone": "commit"
+              },
+              {
+                "id": "legacy",
+                "label": "SessionOpener::open_legacy_read_only",
+                "tone": "neutral"
+              },
+              {
+                "id": "replay",
+                "label": "replay_control_events → validate_state",
+                "tone": "commit"
+              },
+              {
+                "id": "restore",
+                "label": "restore DomainState + wait / budget",
+                "tone": "commit"
+              },
+              {
+                "id": "report",
+                "label": "AgentV1TurnView / Legacy read-only views",
+                "tone": "neutral"
+              }
+            ],
+            "edges": [
+              {
+                "from": "runtime",
+                "to": "decide",
+                "label": "profile",
+                "kind": "call"
+              },
+              {
+                "from": "decide",
+                "to": "v1",
+                "label": "agent_v1 / agent_v1",
+                "kind": "call"
+              },
+              {
+                "from": "decide",
+                "to": "legacy",
+                "label": "legacy（只读）",
+                "kind": "call"
+              },
+              {
+                "from": "v1",
+                "to": "replay",
+                "label": "control records",
+                "kind": "state"
+              },
+              {
+                "from": "replay",
+                "to": "restore",
+                "label": "invariants",
+                "kind": "state"
+              },
+              {
+                "from": "restore",
+                "to": "report",
+                "label": "read",
+                "kind": "return"
+              }
+            ]
+          },
+          "bullets": [
+            "`decide_profile` 先比较 JSONL header 与 SQLite 的 execution_profile：都缺失是 legacy；不匹配、单边声称 agent_v1 或缺 header 的混写 fail closed。",
+            "legacy 走 `open_legacy_read_only`：不拿 lease、不修 projection、不写 normalization，只恢复只读内存索引；所有 mutate 入口在写前返回 NotSupported。",
+            "`agent_v1` 走 `open_agent_v1_control`：从 JSONL 重放 ControlRecord、validate state 再构建 DomainState。打开只归一化，不自动 resume 或调用模型。"
+          ],
+          "evidence": [
+            "profile-decision",
+            "legacy-cutover",
+            "control-reducer",
+            "session-opener"
+          ]
+        }
       ],
-      note: "打开前对齐、持久化与恢复窗口仍有已知缝隙；它们不因重放成功而消失。下面列出主要几条。",
+      "note": "ControlRecord 让多个对象的转换要么全有要么全无；跨 JSONL 与 SQLite 的写入仍不是事务，legacy 只读和外部副作用也都还有边界。下面列出主要几条。"
     },
-    dual: {
-      title: "两套存储，两个职责",
-      description: "用一个问题来区分它们：这份数据丢了，业务还能不能从事件里重建？",
-      columns: {
-        jsonl: {
-          title: "JSONL 事件日志",
-          tag: "权威",
-          body: "`sessions/<workspace>/<session>/events.jsonl` 保存完整事件序列。序号是唯一排序依据。",
+    "dual": {
+      "title": "两套存储，两个职责",
+      "description": "用一个问题来区分它们：这份数据丢了，业务还能不能从事件里重建？",
+      "columns": {
+        "jsonl": {
+          "title": "JSONL 事件日志",
+          "tag": "权威",
+          "body": "`sessions/<workspace>/<session>/events.jsonl` 保存完整事件序列与 ControlRecord。序号是唯一排序依据。"
         },
-        sqlite: {
-          title: "SQLite",
-          tag: "索引与租约",
-          body: "`sessions.db`（schema v4）保存 session 元数据、writer 租约、dedupe 标记与 workspace 绑定。",
-        },
+        "sqlite": {
+          "title": "SQLite",
+          "tag": "索引与租约",
+          "body": "`sessions.db`（schema v5）保存 session 元数据、writer 租约、dedupe、execution_profile、workspace 绑定与 control_command 幂等索引。"
+        }
       },
-      rows: [
+      "rows": [
         {
-          label: "拥有什么",
-          jsonl: "Turn / Task / Tool / Plan / Question ... 的事件",
-          sqlite: "session 元数据、writer lease / epoch、去重与投影进度",
+          "label": "拥有什么",
+          "jsonl": "Turn / WorkScope / TaskStage / Tool / Plan ... 的事件与 ControlRecord",
+          "sqlite": "session 元数据、writer lease / epoch、dedupe、execution_profile、control_command"
         },
         {
-          label: "权威性",
-          jsonl: "状态权威；丢失则历史不在",
-          sqlite: "可重建一部分索引；不是状态权威",
+          "label": "权威性",
+          "jsonl": "状态权威；丢失则历史不在",
+          "sqlite": "可重建的索引；control_command 可由日志重建；不是状态权威"
         },
         {
-          label: "丢失之后",
-          jsonl: "无法恢复历史事件本身",
-          sqlite: "从日志重建 dedupe / progress；archived / deleting 等元数据可能丢失",
+          "label": "丢失之后",
+          "jsonl": "无法恢复历史事件本身",
+          "sqlite": "从日志重建 dedupe / progress 与 control_command；archived / deleting 等元数据可能丢失"
         },
         {
-          label: "一致性",
-          jsonl: "先 append + fsync，再让投影追赶",
-          sqlite: "可以落后或重建；与 JSONL 没有原子事务",
+          "label": "一致性",
+          "jsonl": "先 append + fsync，再让投影追赶",
+          "sqlite": "可以落后或重建；与 JSONL 没有原子事务"
         },
         {
-          label: "谁负责",
-          jsonl: "agent-storage::JsonlEventStore",
-          sqlite: "agent-storage::SqliteSessionManager / Projection",
-        },
+          "label": "谁负责",
+          "jsonl": "agent-storage::JsonlEventStore",
+          "sqlite": "agent-storage::SqliteSessionManager / Projection"
+        }
       ],
-      note: "SQLite schema v4 里没有 Turn、Task、Tool 的状态表。不要把 `last_seq` 误解为一份独立的执行状态副本。",
-      evidence: ["jsonl-store", "sqlite-schema", "writer-commit", "readme-persistence"],
+      "note": "SQLite schema v5 里没有 Turn / TaskStage / WorkScope 的状态表；execution_profile 是 Session 元数据，control_command 是幂等查询缓存。不要把 last_seq 误解为独立的执行状态副本。",
+      "evidence": [
+        "jsonl-store",
+        "sqlite-schema",
+        "control-command",
+        "session-profile",
+        "writer-commit"
+      ]
     },
-    event: {
-      title: "一条事件的骨架",
-      body: "事件不是“聊天消息”。它把关联 ID、可见性、发生时间与一个或多个有类型的 ContentItem 绑在一起。",
-      fields: [
+    "event": {
+      "title": "一条事件的骨架",
+      "body": "事件不是“聊天消息”。它把关联 ID、可见性、发生时间与一个或多个有类型的 ContentItem 绑在一起；agent_v1 另由 context_thread_id 决定这条记录可被哪个 thread 的 Viewer 看到，ControlRecord 则是整个控制状态的原子载荷。",
+      "fields": [
         {
-          name: "event_id · sequence",
-          description: "事件自己的 ID 与 Session 内连续序号；sequence 是唯一排序依据。",
+          "name": "event_id · sequence",
+          "description": "事件自己的 ID 与 Session 内连续序号；sequence 是唯一排序依据。"
         },
         {
-          name: "turn_id · execution_id · task_id · parent_task_id · agent_id",
-          description: "把事件挂回 Turn、尝试、Task 树与 Agent。",
-        },
-        { name: "kind · content[]", description: "事件类型与有类型的内容项；空事件禁止写入。" },
-        {
-          name: "occurred_at · visibility",
-          description: "墙钟用于展示、不用于排序；visibility 决定哪些 Task 能看到它。",
+          "name": "turn_id · execution_id · task_id · parent_task_id · agent_id",
+          "description": "legacy 事件把记录挂回 Turn、尝试、Task 树与 Agent；agent_v1 的 ControlRecord 用 source_stage_id / source_instance_id 与 context_thread_id。"
         },
         {
-          name: "correlation_id · causation_id",
-          description: "预留的追踪字段；当前生产构造中大多为 None，定位主要靠上述 ID 与 sequence。",
+          "name": "kind · content[]",
+          "description": "事件类型与有类型的内容项；空事件禁止写入。"
         },
         {
-          name: "dedupe_key（来自 EventDraft）",
-          description: "同一 Session 内唯一；恢复时重复提交命中它，不产生新行。",
+          "name": "occurred_at · visibility",
+          "description": "墙钟用于展示、不用于排序；agent_v1 把 Shared 限定在同 thread，Task(t) 限定在当前 Task，Audit / UserOnly 永不进模型。"
         },
+        {
+          "name": "context_thread_id · visibility",
+          "description": "agent_v1 模型可见内容的 lane 与访问级别；缺失或无法分类的内容 fail closed。"
+        },
+        {
+          "name": "correlation_id · causation_id",
+          "description": "预留的追踪字段；当前生产构造中大多为 None，定位主要靠上述 ID 与 sequence。"
+        },
+        {
+          "name": "dedupe_key（来自 EventDraft）",
+          "description": "同一 Session 内唯一；恢复时重复提交命中它，不产生新行。"
+        }
       ],
-      note: "完整审计靠事件流；日志级别不等于操作审计。`/trace`、`/failures`、`/recovery` 是基于当前事件/内存报告的诊断入口。",
-      evidence: ["event-envelope", "event-kinds"],
+      "note": "完整审计靠事件流；日志级别不等于操作审计。`/trace`、`/failures`、`/recovery` 是基于当前事件 / 内存报告的诊断入口。agent_v1 的 Turn 不再另写 TurnLifecycle。",
+      "evidence": [
+        "event-envelope",
+        "event-kinds",
+        "control-record"
+      ]
     },
-    vocabulary: {
-      title: "22 种事件，仍在同一本账",
-      body: "枚举定义了整个运行时的词汇表。不是每一种事件都会出现在每条 Turn 里；这些名字也是图中标签和源码入口。",
-      note: "Source: `EventKind` enum at baseline 86f314e. ContentItem 的变体比事件类型更多；工具生命周期、计划与验证都通过内容项表达。",
-      evidence: ["event-kinds"],
+    "vocabulary": {
+      "title": "23 种事件，仍在同一本账",
+      "body": "枚举定义了整个运行时的词汇表。最后加入的 `ControlRecord` 是 agent_v1 的控制信封：它的 ContentItem 是 ControlRecord，changes 可以是 TurnRootStarted、SpawnCommitted、HandoffCommitted、WorkflowStarted、WorkflowAdvanced、TaskResultDelivered 等。",
+      "note": "Source: `EventKind` enum at baseline e37e5a5. ContentItem 的变体比事件类型更多；旧 TurnLifecycle / TaskLifecycle 仍可读，但新 agent_v1 Turn 不写。",
+      "evidence": [
+        "event-kinds"
+      ]
     },
-    limits: {
-      title: "已知的恢复边界",
-      items: [
+    "limits": {
+      "title": "已知的恢复边界",
+      "items": [
         {
-          title: "两次 settle 之间的窗口",
-          body: "Orchestrator 先提交 Task 终态，再提交 Turn 终态。若在中间退出，恢复后可能看到终态 Task 与未终态 Turn，当前 resume 路径不接受已终态 Task。",
+          "title": "两条存储仍然没有事务",
+          "body": "ControlRecord 的 changes 原子归约，但 JSONL append 与 SQLite 投影仍是先后两步；投影失败可以留 stale。外部工具副作用更不在这个边界里。"
         },
         {
-          title: "投影与日志没有事务",
-          body: "JSONL 先成功，SQLite 投影可以失败并留在 stale；align 主要按 last_seq 判断，不能证明内容逐字一致。崩溃和多行追加也不是一批原子事务。",
+          "title": "legacy 只读，不能混写",
+          "body": "新 build 不能继续旧 Session：不拿 writer lease，也不 normalize。没有自动迁移旧 Task / TaskBrief；要用 /new 新建 agent_v1 会话，回退要靠升级前备份。"
         },
         {
-          title: "Attempt 不持久化",
-          body: "新的 ExecutionId 与 attempt_no 在内存里；重启后 attempt 历史不完整。没有通用自动续跑或持久 attempt 表。",
+          "title": "多 Agent 默认仍关闭",
+          "body": "Phase 8 只是技术 cutover：G8 仍未签，AC-21 实测没有稳定收益，所以 writer / multi-agent / budget 三个 gate 默认 false。"
         },
         {
-          title: "副作用不是 exactly-once",
-          body: "恢复不会重发已完成请求；但被标为 OutcomeUnknown 的工具必须由人 reconcile。没有自动补偿或幂等键保证外部副作用只发生一次。",
+          "title": "writer gate 有平台前提",
+          "body": "writer gate 下的 Bash 依赖 cgroup v2 进程域，缺后端时 fail closed；OS 写沙箱也只限制写，读 / 网络与全量资源仍无隔离。"
         },
+        {
+          "title": "OutcomeUnknown / quarantine 仍需人",
+          "body": "取消、过期或清理未知都可能留下 OutcomeUnknown 或持久 quarantine；没有自动重试，也没有自动清除。"
+        }
       ],
-      evidence: ["writer-projection", "session-opener", "opener-normalization", "writer-commit"],
-    },
+      "evidence": [
+        "control-reducer",
+        "phase8-gate",
+        "ac21-record",
+        "profile-decision",
+        "process-domain",
+        "workspace-quarantine"
+      ]
+    }
   },
   boundaries: {
-    header: {
-      index: "06",
-      kicker: "工具与边界 / PERMISSION ≠ ISOLATION",
-      title: "允许做，不等于被隔离",
-      lede: "审批回答的是“是否执行”，沙箱回答的是“执行时能碰什么”。这是两套机制；把它们说成同一个安全保证，是这一章要避免的误读。",
+    "header": {
+      "index": "06",
+      "kicker": "工具与边界 / PERMISSION ≠ ISOLATION",
+      "title": "允许做，不等于被隔离",
+      "lede": "profile 与 gate 决定这次 Turn 有什么能力，policy 决定谁能调用，审批决定这一次，执行层才限制能碰什么。这是几套机制；把它们说成同一个安全保证，是这一章要避免的误读。"
     },
-    gates: {
-      title: "四层门，各管一件事",
-      description: "前两层决定上下文与能力，第三层决定一次调用要不要人同意，第四层才限制执行本身。",
-      items: [
+    "gates": {
+      "title": "五层门，各管一件事",
+      "description": "前两层决定 Turn 的能力与上下文，第三层决定一次调用要不要人同意，最后一层才限制执行本身。",
+      "items": [
         {
-          number: "01",
-          title: "Workspace Trust",
-          body: "启动时按 canonical workspace 精确匹配信任记录；未信任则不打开会话。交互式会询问，非交互需要显式标志。",
-          limit: "不是 per-call 授权，不阻止工作区代码读外部文件或访问网络；AppHome 在 workspace 内时信任只对本进程有效。",
-          evidence: ["trust-store"],
+          "number": "01",
+          "title": "Workspace Trust",
+          "body": "启动时按 canonical workspace 精确匹配信任记录；未信任则不打开会话。交互式会询问，非交互需要显式标志。",
+          "limit": "不是 per-call 授权，不阻止工作区代码读外部文件或访问网络；AppHome 在 workspace 内时信任只对本进程有效。",
+          "evidence": [
+            "trust-store"
+          ]
         },
         {
-          number: "02",
-          title: "Agent 能力",
-          body: "`AgentDefinition` 给出工具白名单、预算、handoff 目标与 confirmation policy；有效工具按 Task 类型和父链求交。",
-          limit: "不是独立 OS 权限域；没有 per-agent 文件、网络或凭据空间。",
-          evidence: ["agent-registry", "effective-tools"],
+          "number": "02",
+          "title": "Session profile 与 gate",
+          "body": "新 Session 的 execution_profile 是 `agent_v1` 且创建后不可改。`agent_v1_writer_gate`、`agent_v1_multi_agent_gate`、`agent_v1_budget_gate` 默认全 false：在冻结 TaskPolicy 之前就把写工具与协作工具裁掉。",
+          "limit": "gate 不是 per-call 授权；三个 gate 都默认关闭时，新 agent_v1 会话只保留 Read / web_search。",
+          "evidence": [
+            "session-profile",
+            "agent-gates",
+            "writer-gate-filter"
+          ]
         },
         {
-          number: "03",
-          title: "调用审批",
-          body: "`ToolCatalog::decide_call`、审批策略和持久工具状态机。生产使用 Confined；Bash 每条有效调用都 Ask，不能靠 AST 推断自动放行。",
-          limit: "不自动授予额外权限，不等于沙箱；目前没有审批过期时间。",
-          evidence: ["approval-confined", "bash-confirm"],
+          "number": "03",
+          "title": "Agent 能力与冻结 policy",
+          "body": "`AgentDefinition` 的 instructions / tools / 协作上界先冻结为 InstancePolicy，再由 `effective_policy` 与父 TaskPolicy、TurnGate 求交。落在 TaskStage 上的是完整 TaskPolicy，resume 不会重算。",
+          "limit": "不是独立 OS 权限域；没有 per-agent 文件、网络或凭据空间。`AgentDefinition.model` 仍未消费。",
+          "evidence": [
+            "effective-policy",
+            "turn-gate",
+            "agent-registry"
+          ]
         },
         {
-          number: "04",
-          title: "执行隔离",
-          body: "Read / Write 的路径围栏，Bash 的工作目录边界、环境白名单、超时、输出上限、进程组清理，以及可用时的 Seatbelt / Landlock 写限制。",
-          limit: "OS 沙箱只限制写且依赖平台后端；读与网络没有隔离。无后端时会退回普通 shell。",
-          evidence: ["sandbox", "command-exec"],
+          "number": "04",
+          "title": "调用审批",
+          "body": "`ToolCatalog::decide_call`、审批策略和持久工具状态机。生产默认 `Approval::confined()`；Bash 每条有效调用都 Ask，不能靠 AST 推断自动放行。`ask_all_approvals` 可把所有副作用工具都改为询问。",
+          "limit": "不自动授予额外权限，不等于沙箱；目前没有审批过期时间。",
+          "evidence": [
+            "approval-confined",
+            "bash-confirm",
+            "agent-v1-wait"
+          ]
         },
+        {
+          "number": "05",
+          "title": "执行隔离",
+          "body": "Read / Write 的路径围栏，Bash 的工作目录边界、环境白名单、超时、输出上限、进程组清理，以及可用时的 Seatbelt / Landlock 写限制。writer gate 下 Bash 还经 cgroup v2 进程域与 QuiescenceConfirmed。",
+          "limit": "OS 沙箱只限制写且依赖平台后端；读与网络没有隔离。writer gate 的 Bash 缺 cgroup v2 时 fail closed。",
+          "evidence": [
+            "sandbox",
+            "command-exec",
+            "process-domain"
+          ]
+        }
+      ]
+    },
+    "tools": {
+      "title": "普通工具只有四个",
+      "description": "它们进入 ToolCatalog，拥有审批判定与 ToolExecution 生命周期。具体可见性还要过 TaskPolicy；三个 gate 都默认关闭时，agent_v1 新会话只保留 Read 与 web_search。",
+      "constraintsLabel": "关键约束",
+      "items": [
+        {
+          "name": "Read",
+          "tag": "Pure · 自动",
+          "body": "读取工作区与 scratch 中的文件，返回有界内容；路径围栏阻止通过路径穿越或 symlink 逃逸。",
+          "constraints": [
+            "FD 路径围栏",
+            "最多 64 KiB 结果",
+            "不执行 shell"
+          ],
+          "evidence": [
+            "tool-catalog",
+            "read-limit",
+            "sandbox"
+          ]
+        },
+        {
+          "name": "Write",
+          "tag": "NonIdempotent · 需 writer gate",
+          "body": "在工作区可写根内自动；根外直接拒绝。前提是 agent_v1_writer_gate 打开且 Write 进入冻结 TaskPolicy；默认新会话没有它。",
+          "constraints": [
+            "Confined 下 workspace 内 auto",
+            "工作区外 deny",
+            "截断写，不是原子替换",
+            "依赖 agent_v1_writer_gate"
+          ],
+          "evidence": [
+            "approval-confined",
+            "sandbox",
+            "tool-catalog"
+          ]
+        },
+        {
+          "name": "Bash",
+          "tag": "NonIdempotent · 必人工审批",
+          "body": "writer gate 打开后才进入 policy。不管命令名、参数或上下文，每条有效 Bash 调用都进入 Ask；有 cgroup v2 进程域才执行。",
+          "constraints": [
+            "cwd checkpoint",
+            "env_clear + allowlist",
+            "独立进程组 / 超时 / 输出上限",
+            "平台写沙箱可用才生效",
+            "writer gate 需 cgroup v2 进程域"
+          ],
+          "evidence": [
+            "bash-confirm",
+            "command-exec",
+            "sandbox"
+          ]
+        },
+        {
+          "name": "web_search",
+          "tag": "Idempotent · 自动",
+          "body": "直接用配置的官方 DeepSeek 搜索凭据访问搜索端点；不走 OS 沙箱。结果使用独立上限与错误处理。",
+          "constraints": [
+            "只认显式配置的 DeepSeek credential",
+            "响应体 8 MiB 硬上限",
+            "不回退到 OPENAI_API_KEY"
+          ],
+          "evidence": [
+            "tool-catalog"
+          ]
+        }
+      ]
+    },
+    "control": {
+      "title": "控制面不是普通工具",
+      "body": "模型同样能看见这些工具，但它们要么直接提交领域事件，要么让 StepExecutor 返回一个 TaskOutcome。它们不创建 ToolInvoker / ToolExecution 记录。v1.1 新增 spawn_agent 与 run_workflow，并把它们也放进 TaskPolicy。",
+      "groups": [
+        {
+          "label": "agent_v1 协作",
+          "names": [
+            "spawn_agent",
+            "transfer_to_agent",
+            "run_workflow"
+          ]
+        },
+        {
+          "label": "legacy 协作（只读）",
+          "names": [
+            "delegate_task",
+            "fork_tasks"
+          ]
+        },
+        {
+          "label": "计划与验证",
+          "names": [
+            "todo_write",
+            "update_plan_progress",
+            "record_verification",
+            "final_answer"
+          ]
+        },
+        {
+          "label": "提问",
+          "names": [
+            "ask_user_question"
+          ]
+        }
       ],
+      "note": "控制面是否可见由 Task 类型、模式、工具集与能力共同决定。agent_v1 的协作工具在 multi_agent_gate 关闭时会被直接裁掉；legacy 的 fork / delegate 不再有新写入路径。",
+      "evidence": [
+        "control-plane",
+        "agent-gates",
+        "effective-policy"
+      ]
     },
-    tools: {
-      title: "普通工具只有四个",
-      description: "它们进入 ToolCatalog，拥有审批判定与 ToolExecution 生命周期。控制面工具是另一套契约。",
-      constraintsLabel: "关键约束",
-      items: [
-        {
-          name: "Read",
-          tag: "Pure · 自动",
-          body: "读取工作区与 scratch 中的文件，返回有界内容；路径围栏阻止通过路径穿越或 symlink 逃逸。",
-          constraints: ["FD 路径围栏", "最多 64 KiB 结果", "不执行 shell"],
-          evidence: ["tool-catalog", "read-limit", "sandbox"],
-        },
-        {
-          name: "Write",
-          tag: "NonIdempotent · 路径围栏",
-          body: "在工作区可写根内自动；根外直接拒绝，必须由路径围栏通过。父目录需存在。",
-          constraints: ["Confined 下 workspace 内 auto", "工作区外 deny", "截断写，不是原子替换"],
-          evidence: ["approval-confined", "sandbox", "tool-catalog"],
-        },
-        {
-          name: "Bash",
-          tag: "NonIdempotent · 必人工审批",
-          body: "不管命令名、参数或上下文，每条有效 Bash 调用都进入 Ask。命令可通过审批，但隔离仍是另一层。",
-          constraints: ["cwd checkpoint", "env_clear + allowlist", "独立进程组 / 超时 / 输出上限", "平台写沙箱可用才生效"],
-          evidence: ["bash-confirm", "command-exec", "sandbox"],
-        },
-        {
-          name: "web_search",
-          tag: "Idempotent · 自动",
-          body: "直接用配置的官方 DeepSeek 搜索凭据访问搜索端点；不走 OS 沙箱。结果使用独立上限与错误处理。",
-          constraints: ["只认显式配置的 DeepSeek credential", "响应体 8 MiB 硬上限", "不回退到 OPENAI_API_KEY"],
-          evidence: ["tool-catalog"],
-        },
-      ],
-    },
-    control: {
-      title: "控制面不是普通工具",
-      body: "模型同样能看见这些工具，但它们要么直接提交领域事件，要么让 StepExecutor 返回一个 TaskOutcome。它们不创建 ToolInvoker / ToolExecution 记录。",
-      groups: [
-        { label: "协作", names: ["transfer_to_agent", "delegate_task", "fork_tasks"] },
-        {
-          label: "计划与验证",
-          names: ["todo_write", "update_plan_progress", "record_verification", "final_answer"],
-        },
-        { label: "提问", names: ["ask_user_question"] },
-      ],
-      note: "控制面是否可见由 Task 类型、模式、工具集与能力共同决定。例如 Branch 禁止 fork / delegate / transfer / ask；默认 assistant 能看见 fork_tasks，却看不见 delegate_task。",
-      evidence: ["control-plane", "effective-tools"],
-    },
-    approval: {
-      title: "审批状态机由事件推动",
-      description: "这是 `agent-state` 的合法 Tool 转换表。图中合并了返回路径；完整状态与边都在同一张表里。",
-      notes: [
-        "AwaitingApproval 是持久状态。整批决定会覆盖同批所有调用；拒绝会把同批写为 Rejected。",
+    "approval": {
+      "title": "审批状态机由事件推动",
+      "description": "这是 `agent-state` 的合法 Tool 转换表。图中合并了返回路径；完整状态与边都在同一张表里。",
+      "notes": [
+        "AwaitingApproval 是持久状态。整批决定会覆盖同批所有调用；拒绝会把同批写为 Rejected。agent_v1 另由一条 ControlRecord 把 TaskStage 置为 Waiting(Approval)。",
         "Approved 之后要由 claim 转成 Running，才能进入 Succeeded / Failed；取消走 Cancelled 或 Superseded。",
         "OutcomeUnknown 不是终态；它只能由人工 reconcile 到 Succeeded 或 Failed，不会被 resume 自动再执行。",
+        "`modified_arguments` 仍在生产 API 中可用，agent_v1 入口没有禁用它的检查；批准绑定的是决定后的参数快照。"
       ],
-      boundary: "审批是控制流约束。命令运行到一半发生取消或进程清理失败时，状态会比“成功/失败”多出一个必须由人处理的分支。",
-      evidence: ["tool-status", "tool-transitions", "control-plane"],
+      "boundary": "审批是控制流约束。命令运行到一半发生取消或进程清理失败时，状态会比“成功 / 失败”多出一个必须由人处理的分支；在 agent_v1 writer gate 下也可能进入 quarantine。",
+      "evidence": [
+        "tool-status",
+        "tool-transitions",
+        "control-plane",
+        "agent-v1-wait"
+      ]
     },
-    nonGuarantees: {
-      title: "当前代码不声称的保证",
-      body: "这些不是待办清单，而是今天读代码时必须保留下来的边界。",
-      items: [
+    "nonGuarantees": {
+      "title": "当前代码不声称的保证",
+      "body": "这些不是待办清单，而是今天读代码时必须保留下来的边界。",
+      "items": [
+        "默认 agent_v1 会话只含只读工具；要写要显式开 writer gate。",
         "Bash 的读、网络与全量资源隔离并不存在；OS 写沙箱也只在后端可用时生效。",
-        "成功退出不代表所有后台后代都被清理；setsid 后代、hardlink 与资源上限不在当前保证内。",
+        "writer gate 的 Bash 只在有 cgroup v2 进程域时可用；缺后端就 fail closed，不会退回 legacy shell。",
         "审批没有过期时间，也没有动态提权流程；Escalation 目前只是 DTO 预留。",
         "没有跨 Agent 独立权限域，也没有每 Agent 的模型路由。",
-        "外部副作用没有 exactly-once 或自动补偿；reconcile 是人工语义。",
-        "Workspace Trust 是启动门，撤销通常只影响之后启动的会话，不立即终止正在运行的工具。",
-      ],
+        "外部副作用没有 exactly-once 或自动补偿；reconcile 是人工语义，也没有 Task 级自动重试。",
+        "Workspace Trust 是启动门，撤销通常只影响之后启动的会话，不立即终止正在运行的工具。"
+      ]
     },
-    policy: {
-      title: "生产装配的一个事实",
-      body: "`App::build_runner` 只装一个全局 `SandboxMode::WorkspaceWrite`、`Approval::confined()`、CommandPolicy、ToolCatalog 与 Runner。没有 per-agent 的 OS 沙箱、网络 ACL 或权限域；库的 `Approval::default()` 与生产使用的 Confined 不同。",
-      evidence: ["approval-confined", "sandbox", "trust-store"],
-    },
+    "policy": {
+      "title": "生产装配的一个事实",
+      "body": "`App::build_runner` 只装一个全局 `SandboxMode::WorkspaceWrite` 与 ToolCatalog：默认 `Approval::confined()`，`ask_all_approvals` 打开才用 `Approval::ask_all()`。agent_v1 的三个 gate 默认 false；没有 per-agent 的 OS 沙箱、网络 ACL 或权限域。",
+      "evidence": [
+        "approval-confined",
+        "sandbox",
+        "trust-store",
+        "agent-gates"
+      ]
+    }
   },
   models: {
     header: {
@@ -1284,7 +1913,7 @@ const zh: SiteCopy = {
       flow: {
         direction: "TB",
         nodes: [
-          { id: "events", label: "事件流 · 当前 Task 可见性", tone: "neutral" },
+          { id: "events", label: "事件流 · thread / Task 可见性", tone: "neutral" },
           { id: "select", label: "ContextBuilder::build", tone: "model" },
           { id: "budget", label: "token 估算 · 输入预算", tone: "warn" },
           { id: "summary", label: "高水位 → SummaryService", tone: "warn" },
@@ -1303,21 +1932,22 @@ const zh: SiteCopy = {
         ],
       },
       bullets: [
-        "输入包含当前 Task 可见事件、近期摘要、交接 brief、目标与失败锚点。`Visibility` 决定其他 Task 的事件是否可见。",
+        "输入包含当前 thread 可见的事件、摘要 checkpoint、WorkContract 的目标 / 约束与失败锚点。agent_v1 中 `Shared` 只指同 thread，`Task(t)` 只指当前 Task，`Audit` / `UserOnly` 永不进入模型。",
         "上下文用 cl100k_base 估算并加安全余量；硬输入预算由 `context_window - reserved_output - safety_margin` 推得。工具结果也会按 token 截断。",
-        "高水位触发摘要：成功写入带 `covered_seq` 的 Summary 事件与 system checkpoint。摘要文本被标为不可信历史上下文；摘要固定 `max_tokens=2048`，非流式、无工具。",
+        "高水位触发摘要：成功写入带 `covered_seq` 的 Summary 事件与 system checkpoint。agent_v1 的摘要按 Thread / Task scope 生成，不能拿 Task(t) 私有内容洗成 Thread 摘要；摘要固定 `max_tokens=2048`，非流式、无工具。",
       ],
-      evidence: ["context-builder", "context-budget", "summary-service"],
+      evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1", "context-materialized"],
     },
     budget: {
       title: "默认值只说明起点",
       items: [
         { value: "65,536", label: "summary_threshold_tokens", note: "高水位，不等同于硬输入预算" },
-        { value: "500,000", label: "max_tokens_per_turn", note: "按 Task 的硬 prompt + completion 预算；名字保留历史称呼" },
-        { value: "48", label: "max_steps", note: "Root assistant 从 agent.* 配置构建；特殊角色用自己的定义" },
-        { value: "40 / 3", label: "工具调用 / 重复调用", note: "每个 Task 重新计；不是整个 Turn 共享" },
+        { value: "500,000", label: "max_tokens_per_turn", note: "作为 agent_v1 root scope 的 token cap；budget gate 才强制预留 / 结算" },
+        { value: "48", label: "max_steps", note: "AgentConfig 的 max_steps；进 TaskPolicy 后是每个 stage 的步数 guard" },
+        { value: "40 / 3", label: "工具调用 / 重复调用", note: "legacy 的 per-Task 计数；agent_v1 的 stage 上限在 TaskPolicy / BudgetLedger" },
+        { value: "off", label: "budget gate 默认值", note: "默认不写 ReserveUsage / SettleUsage" },
       ],
-      evidence: ["config-defaults"],
+      evidence: ["config-defaults", "budget-ledger", "agent-gates"],
     },
     providers: {
       title: "两个适配器，一个中立端口",
@@ -1358,22 +1988,26 @@ const zh: SiteCopy = {
       evidence: ["llm-retry", "llm-retryable", "llm-stream"],
     },
     usage: {
-      title: "两种用量，不能相加成一个数",
+      title: "用量与预算账本不是一个数",
       items: [
         {
           title: "Turn / Session usage",
-          body: "汇总事件里的 Usage：主调用、Handoff、Delegation、Workflow 节点与摘要。按数量来源记录；失败请求不产生成功 reply，因而没有对应 Usage。",
+          body: "汇总事件里的 Usage：主调用、Handoff、Spawn、Workflow 节点与摘要。按来源记录；失败请求不产生成功 reply，因而没有对应 Usage。",
         },
         {
           title: "Context usage",
           body: "只取最后一次 Main 调用的 reported prompt + completion，对应当前上下文占用，不是整个会话消耗。没有 usage 时标成 Unknown，不伪造 0。",
         },
         {
+          title: "Budget ledger",
+          body: "`agent_v1_budget_gate` 打开时，调用前先写 ReserveUsage 预留（一条 ControlRecord），返回后写 SettleUsage；未报告 usage 时按整笔预留计入 spent，超报会记 overspent 并终止 scope。",
+        },
+        {
           title: "已知缺口",
           body: "摘要分块如果在后续 chunk 失败，前面成功 chunk 的 usage 可能不返回；usage 不含 model/provider、request id、retry 次数或货币 cost。",
         },
       ],
-      evidence: ["usage-view", "usage-source"],
+      evidence: ["usage-view", "usage-source", "budget-ledger"],
     },
   },
   evidence: {
@@ -1425,22 +2059,22 @@ const zh: SiteCopy = {
         {
           label: "单元 / 状态机",
           title: "值、转换与协议",
-          body: "各 crate 内联测试覆盖状态转换矩阵、claim、writer/cache、replay/normalize、context builder、SSE、approval 等。",
+          body: "各 crate 内联测试覆盖状态转换矩阵、claim、writer/cache、replay/normalize、context builder、SSE、approval，以及 agent_v1 control reducer / journal、budget ledger 与 policy 求交。",
         },
         {
           label: "集成 / 接口",
           title: "真实 CLI 与 loopback",
-          body: "agent-cli 测试覆盖真实 agentcc、loopback mock LLM、trust、protocol/model、信号、PTY、onboarding、取消与审批。",
+          body: "agent-cli 测试覆盖真实 agentcc、loopback mock LLM、trust、protocol/model、信号、PTY、onboarding、取消与审批，以及 agent_v1 profile 与只读拒绝。",
         },
         {
           label: "属性 / 不变量",
           title: "proptest",
-          body: "SSE 任意分块、调度选择与预算、replay 顺序与归一化幂等、JSONL 追加/序号/去重、SQLite 投影乱序与去重。",
+          body: "SSE 任意分块、调度选择与预算、replay 顺序与归一化幂等、JSONL 追加/序号/去重、SQLite 投影乱序与去重，以及 agent_v1 control replay / budget 不变量、workflow advance。",
         },
         {
           label: "真实系统边界",
           title: "子进程与 OS",
-          body: "fault_runner 注入 open/append/projection/lease 故障；PTY 交互；真实 shell 进程组、Landlock / Seatbelt 探针。",
+          body: "fault_runner 注入 open/append/projection/lease 故障；PTY 交互；真实 shell 进程组、Landlock / Seatbelt 探针与 Linux cgroup v2 writer admission。",
         },
         {
           label: "有限模型",
@@ -1468,88 +2102,105 @@ const zh: SiteCopy = {
       evidence: ["ci-workflow"],
     },
     limits: {
-      title: "已知限制，不要在演示里省略",
-      description: "这些是已确认的实现边界和残余问题，而不是站点为了谦虚写的免责声明。",
-      items: [
+      "title": "已知限制，不要在演示里省略",
+      "description": "这些是已确认的实现边界和残余问题，而不是站点为了谦虚写的免责声明。",
+      "items": [
         {
-          title: "自动恢复不存在",
-          body: "打开会话只重建状态；没有 Task / Agent 自动 retry attempt，也没有自动续跑。多个崩溃窗口仍需人工判定，或是明确的残余缺口。",
+          "title": "默认不是可写 Agent",
+          "body": "新 Session 默认 agent_v1，且 writer / multi-agent / budget 三个 gate 默认 false：只有 Read / web_search。要写先开 writer gate；AC-21 建议多 Agent gate 保持关闭，G8 仍未签。"
         },
         {
-          title: "沙箱是部分实现",
-          body: "OS 写沙箱只在后端可用时生效；读、网络与全量资源隔离不在保证内；无后端时 Bash 会退回普通 shell。",
+          "title": "沙箱是部分实现",
+          "body": "writer gate 的 Bash 依赖 cgroup v2 进程域，缺后端时 fail closed，不会退回旧 shell；OS 写沙箱只限制写且依平台，读 / 网络未隔离。"
         },
         {
-          title: "Workflow / Branch 不对称",
-          body: "单 Branch 不走多 Branch 的 MergePolicy / 默认 deadline；WorkflowNode 使用目标 Agent 的完整工具集。这不是一个统一引擎的对称规则。",
+          "title": "自动恢复不存在",
+          "body": "打开只重放控制记录并重建状态；没有 Task 级 retry attempt、自动续跑或自动回滚。"
         },
         {
-          title: "Usage / compaction 有缺口",
-          body: "失败模型调用不产生成功 usage；摘要的后续分块失败时，前面 chunk 的 usage 可能丢失；硬超限时默认会裁剪旧 Turn，不能笼统说“总是先摘要”。",
+          "title": "legacy 只读且不可混写",
+          "body": "旧 Session 不随新 build 继续执行；没有把旧 TaskBrief 自动迁移成 WorkContract 的路径。回退旧二进制要靠升级前备份。"
         },
         {
-          title: "默认 Delegation 不可达",
-          body: "运行时已实现父子 Task 与结果回收，但默认 assistant 的工具列表没有 delegate_task；需要自定义定义 / Registry。",
+          "title": "Usage / compaction 有缺口",
+          "body": "失败模型调用不产生成功 usage；摘要的后续分块失败时，前面 chunk 的 usage 可能丢失；硬超限时默认会裁剪旧 Turn，不能笼统说“总是先摘要”。"
         },
         {
-          title: "测试合同不完整",
-          body: "没有跨实现的共享 trait conformance suite；event_format 是 enum/tag 指纹；大量测试存在，仍不等于所有恢复窗口、跨平台与真实 Provider 都被覆盖。",
-        },
+          "title": "测试合同不完整",
+          "body": "没有跨实现的共享 trait conformance suite；event_format 是 enum/tag 指纹；大量测试存在，仍不等于所有恢复窗口、跨平台与真实 Provider 都被覆盖。"
+        }
       ],
-      evidence: ["review-report", "opener-normalization", "scheduler-limits", "config-defaults"],
+      "evidence": [
+        "phase8-gate",
+        "ac21-record",
+        "profile-decision",
+        "process-domain",
+        "writer-projection"
+      ]
     },
     reserved: {
-      title: "设计预留，不等于已实现",
-      description: "这些字段/模块今天没有进入核心调用链。读到它们的名字时，请把它们当作未来接口，而不是当前功能。",
-      items: [
+      "title": "设计预留，不等于已实现",
+      "description": "这些字段 / 模块或未来设计今天没有进入核心调用链。读到它们的名字时，请把它们当作未来接口，而不是当前功能。",
+      "items": [
         {
-          name: "AgentDefinition.model",
-          body: "字段在 /agent 等展示处出现，但执行路径读取的是全局 LlmTransportHandle；没有按 Agent 路由模型。",
+          "name": "AgentDefinition.model",
+          "body": "字段在 /agent 等展示处出现，但执行路径读取的是全局 LlmTransportHandle；没有按 Agent 路由模型。"
         },
         {
-          name: "TaskBrief.constraints / context_refs",
-          body: "会被创建、持久化和恢复；没有发现模型或授权路径消费它们。",
+          "name": "Future read-only concurrency",
+          "body": "设计文档把有界只读并发、per-instance 预算与跨 Turn 身份列为 Future Work / 产品决策；当前只有单 Running TaskStage 与 WorkScope 账本，没有开关。"
         },
         {
-          name: "AttemptReason::Retry / CrashRecovery",
-          body: "类型存在，没有生产调用链；ExecutionAttempt 不持久化，attempt_no 只在内存里递增。",
+          "name": "AttemptReason::Retry / CrashRecovery",
+          "body": "类型存在，没有生产调用链；ExecutionAttempt 不持久化，attempt_no 只在内存里递增。"
         },
         {
-          name: "idempotency_key / Escalation",
-          body: "协议或 DTO 字段保留；当前生产构造多为 None，没有 exactly-once 外部副作用或动态提权流程。",
+          "name": "idempotency_key / Escalation",
+          "body": "协议或 DTO 字段保留；当前生产构造多为 None，没有 exactly-once 外部副作用或动态提权流程。"
         },
         {
-          name: "search / embeddings",
-          body: "agent-app 里的休眠公开模块；不在核心调用链，也没有 RAG / embedding 检索参与上下文。",
-        },
-        {
-          name: "agent-sandbox-v2",
-          body: "独立 crate 被排除在当前 workspace 之外，不属于当前生产组合；当前安全章节描述的是现有 Sandbox 路径。",
-        },
-      ],
+          "name": "agent-sandbox-v2",
+          "body": "独立 crate 被排除在当前 workspace 之外，不属于当前生产组合；当前安全章节描述的是现有 Sandbox 路径。"
+        }
+      ]
     },
     sources: {
-      title: "仓库内的参考文件",
-      description:
-        "源码仓库当前为私有，页面不提供外链。以下文件名供本地查阅时定位；判断仍以固定基线源码为准，不要把旧审计中的每个数字当作当前 HEAD 的事实。",
-      items: [
+      "title": "仓库内的参考文件",
+      "description": "源码仓库当前为私有，页面不提供外链。以下文件名供本地查阅时定位；判断仍以固定基线源码为准，不要把旧审计中的每个数字当作当前 HEAD 的事实。",
+      "items": [
         {
-          label: "README",
-          body: "构建、配置、计划门禁、持久化与安全契约。",
+          "label": "README",
+          "body": "构建、配置、计划门禁、持久化与安全契约。"
         },
         {
-          label: "Current Architecture",
-          body: "逻辑与物理架构、依赖、流程序列和已知限制（注意它的审计日期）。",
+          "label": "Current Architecture",
+          "body": "逻辑与物理架构、依赖、流程序列和已知限制（注意它仍是较早审计日期）。"
         },
         {
-          label: "Review & Refactor · 2026-12-22",
-          body: "记录最近一轮审查、修复与残余问题。",
+          "label": "Multi-Agent design v1.1",
+          "body": "AgentInstance / WorkScope / TaskStage 与 ControlRecord 的目标设计；实现细节以 ADR 0002–0007 和源码为准。"
         },
         {
-          label: "Source at 86f314e",
-          body: "固定 commit 上的完整 Rust 代码与测试。",
+          "label": "Phase 8 gate report · 2026-12-27",
+          "body": "cutover 范围、G8 仍 PENDING、AC-21 的实测结论与建议保持 gate 关闭。"
         },
-      ],
+        {
+          "label": "AC-21 record · 2026-12-27",
+          "body": "8 个任务 × 3 重复的单 Agent / 多 Agent 对照；没有稳定收益，建议 multi_agent_gate 保持关闭。"
+        },
+        {
+          "label": "Phase 8 cutover guide",
+          "body": "legacy 只读、迁移备份与回滚流程。"
+        },
+        {
+          "label": "Review & Refactor · 2026-12-22",
+          "body": "较早一轮审查、修复与残余问题。"
+        },
+        {
+          "label": "Source at e37e5a5",
+          "body": "固定 commit 上的完整 Rust 代码与测试。"
+        }
+      ]
     },
   },
   run: {
@@ -1557,7 +2208,7 @@ const zh: SiteCopy = {
       index: "09",
       kicker: "运行 / READ IT, RUN IT",
       title: "自己跑一遍，再回头读",
-      lede: "这套 runtime 的入口是一个本地 CLI，不是服务。安装后交互式完成 provider 配置与 workspace trust，然后从一次简短提交开始。",
+      lede: "这套 runtime 的入口是一个本地 CLI，不是服务。安装后交互式完成 provider 配置与 workspace trust，然后从一次简短提交开始。新 Session 默认是 agent_v1，legacy 只读。",
     },
     steps: [
       {
@@ -1588,7 +2239,13 @@ const zh: SiteCopy = {
         number: "04",
         title: "按需中断与修复",
         body: "`Esc` / `Ctrl+C` / `/cancel` 可以请求取消当前 Turn。重启后打开会话会先恢复状态；如果看到 `OutcomeUnknown`，先 `/reconcile`，再显式 resume。",
-        note: "默认 assistant 没有 `delegate_task`；Fork 是默认可用的分支方式。想研究 Delegation，需要自定义 AgentDefinition / Registry。",
+        note: "三个 gate 默认都关：默认 agent_v1 会话只有 Read / web_search。要写先开 writer gate；协作工具要先开 multi_agent_gate。legacy 的 Fork / Delegation 只剩只读日志。",
+      },
+      {
+        number: "05",
+        title: "新 Session 默认 agent_v1，gate 默认关",
+        body: "`/new` 创建 agent_v1 Session；legacy Session 打开只读。要启用写工具，在 config JSON 的 `agent` 段设 `agent_v1_writer_gate: true`；协作加 `agent_v1_multi_agent_gate: true`，账本预留加 `agent_v1_budget_gate: true`。",
+        note: "三个 gate 默认都是 false，AC-21 也建议保持 multi-agent gate 关闭；writer gate 下的 Bash 还需要 Linux 的 cgroup v2 进程域。",
       },
     ],
     commands: {
@@ -1605,7 +2262,7 @@ const zh: SiteCopy = {
     },
     notes: [
       "源码仓库为私有，以下命令假设你已有访问权限。本页是源码解读，不是安装保证或安全审计；provider 凭据与信任决定由使用者自己负责。",
-      "这里没有可复现的性能 benchmark。`bench/results` 只有占位文件；站点展示的是静态结构与边界，不做吞吐或延迟排名。",
+      "仓库有 AC-21 的 8 任务 × 3 重复对照结果（`bench/results/ac21-*`），但只覆盖特定任务与 deepseek-flash；它不是通用吞吐 benchmark，站点也不把延迟或 token 变化当质量结论。",
     ],
     links: {
       title: "仓库内的参考文件",
@@ -1618,6 +2275,10 @@ const zh: SiteCopy = {
         {
           label: "Architecture doc",
           body: "更完整的审计笔记；注意它记录的是较早的审计日期。",
+        },
+        {
+          label: "Phase 8 gate report",
+          body: "G8 仍未签、AC-21 的结论与三个 gate 的默认值。",
         },
         {
           label: "MIT License",

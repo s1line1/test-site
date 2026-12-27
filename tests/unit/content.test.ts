@@ -171,7 +171,7 @@ describe("site content invariants", () => {
   });
 
   it("derives lifecycle text tables from the same shared transitions", () => {
-    expect(TASK_STATES).toHaveLength(9);
+    expect(TASK_STATES).toHaveLength(8);
     expect(TOOL_STATES).toHaveLength(10);
     for (const [from, to] of TASK_TRANSITIONS) {
       expect(TASK_STATES).toContain(from);

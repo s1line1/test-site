@@ -27,58 +27,58 @@ const en: SiteCopy = {
     titleLead: "Every step,",
     titleAccent: "on the record.",
     description:
-      "Take agent-claude-code-rust apart and see how it actually runs: one process, deterministic scheduling, an event log as the source of truth, and model calls, tool calls, and human decisions written into the same record.",
+      "Take agent-claude-code-rust apart and see how it actually runs: one process, deterministic control, and an event log as the source of truth. New Sessions use agent_v1 by default—WorkScope owns waiting and budgets, Thread owns context, and the multi-agent gates start off.",
     primaryCta: "Start with one Turn",
     traceLabel: "ILLUSTRATIVE TRACE / 01",
-    traceTitle: "One Turn with an approval",
+    traceTitle: "One agent_v1 Turn",
     traceNote:
-      "Illustrative trace. Event names and states come from current code; this is not a line-for-line replay of a recorded session.",
+      "Illustrative trace. Event names and states come from control records and projections at e37e5a5; this is not a line-for-line replay of a recorded session.",
     traceRows: [
       {
         seq: "001",
         tag: "user_input",
         title: "The user submits a task",
-        detail: "TurnService takes turn_lock and creates a Turn and a Root Task.",
+        detail: "TurnService takes turn_lock and turns the submission into a TurnRootStarted control record.",
         tone: "human",
-        state: "Running",
+        state: "agent_v1",
       },
       {
         seq: "002",
-        tag: "tool_call",
-        title: "The model asks for Bash",
-        detail: "Bash enters plan_calls; every valid Bash call requires confirmation.",
-        tone: "model",
-        state: "tool_call",
+        tag: "control_record",
+        title: "TurnRootStarted lands",
+        detail: "One ControlRecord creates the root WorkScope, WorkContract, frozen TaskPolicy, and root TaskStage; the first Turn also creates the lead instance and main thread.",
+        tone: "commit",
+        state: "Queued",
       },
       {
         seq: "003",
-        tag: "tool_lifecycle",
-        title: "AwaitingApproval",
-        detail: "The batch decision is written to the log. The Runner stops and the Turn waits for a human.",
-        tone: "warn",
-        state: "AwaitingApproval",
+        tag: "assistant_message",
+        title: "One think completes",
+        detail: "SingleAgentRunner still reuses StepExecutor; ContextBuilder reads only events visible in the current thread.",
+        tone: "model",
+        state: "step +1",
       },
       {
         seq: "004",
-        tag: "human decision",
-        title: "The batch is approved",
-        detail: "The decision is persisted first; execution resumes only after that.",
-        tone: "human",
-        state: "Approved",
+        tag: "control_record",
+        title: "Waiting is not terminal",
+        detail: "When approval is needed, a control record moves TaskStage to Waiting(Approval); after approval, the persisted resume path moves it back to Running.",
+        tone: "warn",
+        state: "Waiting(Approval)",
       },
       {
         seq: "005",
         tag: "tool_result",
         title: "The command returns",
-        detail: "Output and the cwd checkpoint enter the log; only the next think can see them.",
+        detail: "With the writer gate on, Bash still asks every time. The ToolResult and cwd checkpoint enter the log for the next think.",
         tone: "commit",
         state: "Succeeded",
       },
       {
         seq: "006",
-        tag: "turn_lifecycle",
-        title: "Settle the Turn",
-        detail: "No gate remains open: Task and Turn commit their terminal states separately.",
+        tag: "control_record",
+        title: "One record closes it",
+        detail: "TransitionTaskStage → Completed and CloseWorkScope share one record; Turn state is derived from the root WorkScope, with no separate TurnLifecycle.",
         tone: "commit",
         state: "Completed",
       },
@@ -93,7 +93,7 @@ const en: SiteCopy = {
       { value: "{productionCrates} + {testCrates}", label: "crates", hint: "production + testkit" },
       { value: "1", label: "process", hint: "no daemon, no worker pool" },
       { value: "2", label: "protocols", hint: "OpenAI-compatible · Anthropic" },
-      { value: "{regularTools} + {controlPlaneTools}", label: "tools", hint: "catalog + control plane" },
+      { value: "{regularTools} + {controlPlaneTools}", label: "tools", hint: "catalog + control plane; 3 gates off" },
     ],
     scrollHint: "Scroll down and follow one commit",
   },
@@ -107,73 +107,97 @@ const en: SiteCopy = {
     findings: [
       {
         number: "01",
-        title: "The scheduler is code, not a model.",
-        body: "`Orchestrator` and `Scheduler` choose the next runnable Task; they do not call an LLM. The model only makes decisions inside one think step. There is no hidden planner agent.",
-        evidence: ["orchestrator-drive", "orchestrator-drive-inner"],
+        title: "Control lives in the reduced state, not in the model.",
+        body: "`drive_agent_v1_turn` selects a runnable TaskStage from the durable `OpenedControlWriter` projection; the reducer applies a `ControlRecord`’s changes all-or-nothing. The model only decides inside one think; it cannot mutate control state directly.",
+        evidence: ["control-reducer", "agent-v1-drive", "control-record"],
       },
       {
         number: "02",
-        title: "An Agent is config. A Task is the unit of execution.",
-        body: "`AgentDefinition` supplies instructions, tools, budgets, and collaboration capabilities. A submission creates a Turn and a Root Task. Handoff, Delegation, Fork, and WorkflowNode are all Tasks, not new processes.",
-        evidence: ["agent-registry", "task-kind", "runner-run"],
+        title: "An Agent is a frozen policy; WorkScope owns waiting and budget.",
+        body: "New Sessions default to `agent_v1`: an `AgentInstance` has identity and a thread, a `TaskStage` is one execution stage, and a `WorkScope` owns waiting, delivery, and budget. Collaboration still runs in one process over one JSONL log.",
+        evidence: ["agent-instance", "work-scope", "task-stage"],
       },
       {
         number: "03",
         title: "JSONL is truth. SQLite is an index.",
-        body: "Authoritative state lives in the event stream. SQLite stores session metadata, writer leases, and dedupe indexes, not Turn/Task/Tool projection tables. A lagging projection can catch up and a lost one can be rebuilt; they do not share a transaction.",
+        body: "Authoritative state lives in the event stream. SQLite (schema v5) stores session metadata, writer leases, dedupe, and the rebuildable control_command idempotency index; it does not own a separate Turn/Task/Tool projection. A lagging projection can catch up and a lost one can be rebuilt; there is still no cross-store transaction.",
         evidence: ["jsonl-store", "sqlite-schema", "writer-commit"],
       },
       {
         number: "04",
         title: "Approval is a state machine, not a modal.",
-        body: "`AwaitingApproval` is durable state, not UI ephemera. Every valid Bash call needs a human decision; only an explicit decision moves `Approved → Running → Succeeded/Failed`. `OutcomeUnknown` can leave only through human reconciliation.",
+        body: "`AwaitingApproval` is durable state, not UI ephemera. Every valid Bash call needs a human decision; only an explicit decision moves `Approved → Running → Succeeded/Failed`, and `OutcomeUnknown` leaves only by human reconciliation. With all three gates off by default, a new agent_v1 Session has read-only tools only.",
         evidence: ["bash-confirm", "tool-status", "approval-confined"],
       },
       {
         number: "05",
         title: "A plan is reviewed, accepted, then closed with evidence.",
-        body: "A tool-free Reviewer returning `Ready` only means it is ready to offer to a human. `/execute` records `PlanAcceptance(plan_id)`; every completed item in the bound execution must cite a successful ToolResult from the same Turn.",
+        body: "A tool-free Reviewer returning `Ready` only means it may be offered to a human. `/execute` records `PlanAcceptance(plan_id)`; `TurnGate` is frozen in the Turn root TaskPolicy and inherited by every spawn / handoff / workflow descendant, and completion evidence must cite a successful ToolResult from the same Turn.",
         evidence: ["plan-review", "plan-acceptance", "plan-progress"],
       },
       {
         number: "06",
         title: "Recovery rebuilds state; it does not replay side effects.",
-        body: "Opening a session reads the log, replays, normalizes, and restores in-memory indexes. It does not rerun model calls or tools automatically. A Running tool folds into an uncertain outcome, and a human must reconcile before continuing.",
-        evidence: ["session-opener", "opener-normalization", "writer-commit"],
+        body: "Opening an `agent_v1` Session replays control records, validates invariants, and rebuilds DomainState; it cannot auto-resume or replay side effects. Legacy Sessions are read-only in this build: no lease, no projection repair, no event append.",
+        evidence: ["profile-decision", "control-reducer", "session-opener", "validate-state"],
       },
     ],
     objects: {
-      title: "Five words that must not blur",
-      body: "Think of Session as the file box, Turn as one submission, and Task as the thing actually scheduled. A Tool has a lifecycle too, while an ExecutionAttempt is not even persisted.",
+      title: "Eight words that must not blur",
+      body: "Session is the event container; a Turn is one submission rooted at a WorkScope. WorkScope owns waiting and budget, TaskStage is one execution stage, and AgentInstance / AgentThread make collaboration addressable. A Tool still has its own lifecycle; ExecutionAttempt is still not persisted.",
       levels: [
         {
           id: "session",
           label: "Session",
-          role: "A conversation container in a workspace",
-          durable: "SQLite metadata + JSONL header",
-          note: "active / archived / deleting; archival state cannot always be recovered from JSONL.",
+          role: "The event container for a workspace",
+          durable: "JSONL header + SQLite profile",
+          note: "`execution_profile` is fixed at creation; new Sessions default to `agent_v1`, legacy is read-only in this build.",
           tone: "neutral",
         },
         {
           id: "turn",
           label: "Turn",
           role: "One user input to a terminal state",
-          durable: "event stream",
-          note: "`turn_lock` serializes; `Interrupted` can be explicitly resumed.",
+          durable: "ControlRecord · TurnRootStarted",
+          note: "gate / budget of the root WorkScope; `turn_lock` serializes and Turn state is derived from the root scope.",
           tone: "neutral",
         },
         {
-          id: "task",
-          label: "Task",
-          role: "The unit of execution and recovery",
-          durable: "event stream + in-memory index",
-          note: "Root / Handoff / Delegation / Branch / WorkflowNode.",
+          id: "scope",
+          label: "WorkScope",
+          role: "The unit of waiting, cancellation, delivery, and budget",
+          durable: "control-record projection",
+          note: "`parent_work_scope_id` makes a tree; `BudgetLedger` lives here; Open → Closing → Closed.",
+          tone: "commit",
+        },
+        {
+          id: "stage",
+          label: "TaskStage",
+          role: "One execution stage",
+          durable: "control-record projection",
+          note: "Root / Spawn / Handoff / WorkflowNode; owner and TaskPolicy freeze at creation.",
           tone: "model",
+        },
+        {
+          id: "instance",
+          label: "AgentInstance",
+          role: "A stable actor inside a Session",
+          durable: "control-record projection",
+          note: "Lead survives across Turns; Worker and Handoff instances are single-use; state is only Open / Closed.",
+          tone: "human",
+        },
+        {
+          id: "thread",
+          label: "AgentThread",
+          role: "A context lane",
+          durable: "control-record projection",
+          note: "Main / Worker; Shared means same thread only, and cross-thread content must be materialized.",
+          tone: "neutral",
         },
         {
           id: "tool",
           label: "Tool execution",
-          role: "The auditable lifecycle of one tool call",
+          role: "The lifecycle of one tool call",
           durable: "ToolLifecycle + ToolResult",
           note: "Pending is derived from events; `OutcomeUnknown` is not terminal.",
           tone: "warn",
@@ -189,22 +213,22 @@ const en: SiteCopy = {
       ],
       attemptLabel: "An easy-to-miss boundary",
       attemptNote:
-        "`ExecutionAttempt` recovery metadata is not persisted. Reopening can rebuild business state from events, but attempt history does not survive a restart. Do not hear “replayable” as “auto-resumable”.",
+        "`ExecutionAttempt` recovery metadata is still not persisted, and agent_v1 has no Task-level automatic retry. Do not hear replaying control records as “auto-resumable”.",
     },
     not: {
       title: "A name does not make it something else",
       items: [
-        "Not a swarm of Agent processes: no inter-agent RPC, mailbox, or distributed Worker.",
+        "Not a default multi-agent swarm: spawn / handoff / workflow sit behind gates that start off; there is no inter-agent RPC, mailbox, or resident Worker.",
         "Not general Durable Execution: no automatic retries, compensation, or exactly-once external side effects.",
         "Not a complete OS sandbox: OS write isolation applies only when available; read and network are outside Bash’s sandbox.",
         "Not one model per Agent: routing comes from the global transport today; `AgentDefinition.model` is not consumed.",
-        "Not a graph engine: Workflow is a sequential / loop controller with a cursor.",
+        "Not a graph engine: a WorkflowRun is a deterministic sequential / loop controller, not an LLM-planned DAG.",
       ],
       note: "These are not things “not thought of yet.” They are abstractions the current code explicitly does not provide. Later chapters take each one apart.",
     },
     snapshot: {
       title: "Scan snapshot",
-      note: "Static lexical scan at `86f314e`; includes test files and is not a pass count or quality score.",
+      note: "Static lexical scan at `e37e5a5`; includes test files and is not a pass count or quality score.",
       labels: {
         crates: "production crates / testkit",
         rustFiles: "Rust files",
@@ -250,38 +274,45 @@ const en: SiteCopy = {
         },
         turn: {
           tag: "use cases",
-          body: "`TurnService` handles submit / resume / cancel / answer / reconcile; `SessionRuntime` chooses JSONL, SQLite, opener, writer, and in-memory index. `submit_inner` takes `turn_lock`.",
-          owns: ["Turn use cases", "Session assembly", "ActiveTurn and cancellation"],
-          boundary: "Turns in one Session serialize; submitting while an ActiveTurn exists returns SessionBusy.",
-          evidence: ["turn-submit", "turn-lock"],
+          body: "`TurnService::submit_inner` reads the Session profile first: `agent_v1` goes to `submit_agent_v1_inner`, which is what new Sessions use; legacy Sessions have only a read-only entry. `SessionRuntime` selects JSONL, SQLite, opener, and writer.",
+          owns: ["Turn use cases", "profile and gates", "Session assembly"],
+          boundary: "Turns in one Session serialize through turn_lock; agent_v1 Turn state is projected from the root WorkScope, with no separate TurnLifecycle write path.",
+          evidence: ["turn-submit", "turn-lock", "session-profile"],
         },
         host: {
           tag: "runtime port",
-          body: "`SessionHandle` implements `TaskHost`: it provides loading and commits, a UI sink, and a question entry to the runtime. It also holds writer, cache, and turn_lock.",
-          owns: ["TaskHost implementation", "event commits", "UI notification"],
-          boundary: "This is a port App injects into the runtime, not a reverse dependency of the runtime on App.",
-          evidence: ["writer-commit", "runner-run"],
+          body: "`SessionHandle` is the App-held session handle. Since agent_v1, `AgentV1TaskHost` routes StepExecutor reads and writes through `OpenedControlWriter` and the same JSONL writer; the legacy TaskHost remains in compatibility tests.",
+          owns: ["TaskHost adapter", "event commits", "UI notification"],
+          boundary: "The port is defined by the runtime and implemented in App; the only control-state entry is a ControlRecord.",
+          evidence: ["writer-commit", "runner-run", "agent-v1-drive"],
+        },
+        control: {
+          tag: "control kernel",
+          body: "`OpenedControlWriter` writes every change that must take effect together as one `ControlRecord`: the reducer validates invariants and then applies the whole changes list. `drive_agent_v1_turn` selects a TaskStage from the reduced DomainState, not an in-memory scheduler table.",
+          owns: ["ControlRecord", "DomainState reduction", "budget / wait / close"],
+          boundary: "The model can only propose through a tool call; policy and state transitions are checked by the control plane.",
+          evidence: ["control-record", "control-reducer", "agent-v1-drive"],
         },
         orch: {
-          tag: "deterministic scheduling",
-          body: "`Orchestrator` loads Tasks, picks work through pure `scheduler::{next_runnable,next_runnable_batch,admit}` functions, then calls `TaskRunner`. No resident worker and no planner LLM.",
-          owns: ["choose a Task", "admission and budget", "settlement and convergence"],
-          boundary: "A Turn is driven in the caller’s async future; parallel Branches are futures in one Tokio task.",
+          tag: "legacy scheduling",
+          body: "The legacy `Orchestrator` picks an AgentTask through pure `scheduler::{next_runnable,next_runnable_batch,admit}` functions, then calls `TaskRunner`. A new Session takes the agent_v1 control path and no longer enters this parallel Branch scheduler.",
+          owns: ["legacy Task choice", "admission and budget", "settlement and convergence"],
+          boundary: "Legacy Sessions are read-only now; parallel Branch and the default 120s deadline exist only in old logs and tests, not as new-Session capabilities.",
           evidence: ["orchestrator-drive", "orchestrator-drive-inner", "scheduler-limits"],
         },
         runner: {
           tag: "execution loop",
           body: "`SingleAgentRunner` repeatedly calls `StepExecutor::step`: think builds context and calls the model; act handles control-plane tools, approval, and ordinary tools. `completion_gate` guards completion exits.",
           owns: ["multi-step loop", "think / act", "unified completion gate"],
-          boundary: "Budgets and repeat-call guards are recreated per Task’s Runner, not shared by the whole Turn.",
+          boundary: "Stage step / token limits freeze in TaskPolicy and are not recomputed on resume; they are not shared by the whole Turn.",
           evidence: ["runner-run", "step-executor", "completion-gate"],
         },
         ctx: {
           tag: "context",
-          body: "`ContextBuilder` builds a request from visible events, summary checkpoints, the current goal, and failure anchors. `SummaryService` produces a summary covering older events. Tokens are estimated with cl100k_base plus headroom.",
-          owns: ["visible-history selection", "token budget", "summary and trimming"],
-          boundary: "No vector retrieval; no persisted embedding path in the main loop. Summary text is untrusted historical context.",
-          evidence: ["context-builder", "context-budget", "summary-service"],
+          body: "`ContextBuilder` builds a request from visible events, summary checkpoints, the current goal, and failure anchors. agent_v1 first applies `visible_to_model_v1`: Shared means the same thread only, Task(t) belongs to the current Task. `SummaryService` covers older events; tokens are estimated with cl100k_base plus headroom.",
+          owns: ["thread visibility", "token budget", "summary and trimming"],
+          boundary: "No vector retrieval; no cross-thread shortcut. Boundary material comes only via ContextMaterialized / TaskResultDelivered. Summary text is untrusted historical context.",
+          evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1"],
         },
         llm: {
           tag: "model port",
@@ -294,48 +325,52 @@ const en: SiteCopy = {
           tag: "tool plane",
           body: "`ToolCatalog` owns catalog tools and approval rules; `CommandExecutor` owns Bash process groups, environment, timeouts, and output. `ToolExecution` lifecycles are written to the event stream.",
           owns: ["Read / Write / Bash / web_search", "approval classification", "Bash execution isolation"],
-          boundary: "Control-plane tools are not here; approval is not OS isolation either.",
+          boundary: "Control-plane tools are not here; approval is not OS isolation either. With the writer gate off, an agent_v1 TaskPolicy is not granted writer tools.",
           evidence: ["tool-catalog", "bash-confirm", "command-exec"],
         },
         state: {
           tag: "state",
-          body: "`SessionWriter` appends JSONL inside the writer gate and lease, then updates SQLite projection and cache. `SessionOpener` handles open, replay, normalization, and restore. `ExecutionStore` is the in-memory index.",
-          owns: ["Session write protocol", "replay / normalization", "pending derivation"],
-          boundary: "JSONL lands first; a projection failure does not roll back committed events.",
-          evidence: ["writer-commit", "session-opener", "opener-normalization"],
+          body: "`SessionWriter::commit_control` replays, validates, appends one ControlRecord, and updates projections inside one writer gate; `SessionOpener` handles open, replay, normalization, and restore. The legacy `ExecutionStore` remains the old-path in-memory index.",
+          owns: ["Session write protocol", "ControlRecord reducer / journal", "replay / normalization"],
+          boundary: "JSONL lands first and a projection failure does not roll back committed events; only the whole changes list of one ControlRecord is atomic.",
+          evidence: ["writer-commit", "control-reducer", "control-journal", "session-opener"],
         },
         storage: {
           tag: "persistence",
-          body: "`JsonlEventStore` holds the authoritative event stream; SQLite (schema v4) holds the session meta, writer lease, dedupe, and workspace session indexes.",
-          owns: ["JSONL files", "SQLite metadata / lease / dedupe", "torn-tail repair"],
-          boundary: "No Turn / Task / Tool projection tables and no cross-store transaction.",
-          evidence: ["jsonl-store", "sqlite-schema", "writer-projection"],
+          body: "`JsonlEventStore` holds the authoritative event stream; SQLite (schema v5, with execution_profile and control_command) holds session meta, writer lease, dedupe, workspace session, and a rebuildable control idempotency index.",
+          owns: ["JSONL files", "SQLite metadata / lease / dedupe", "control_command idempotency index"],
+          boundary: "No Turn / Task / Tool state tables and no cross-store transaction; control_command is a derived cache.",
+          evidence: ["jsonl-store", "sqlite-schema", "control-command", "writer-projection"],
         },
         agentdef: {
-          tag: "static roles",
-          body: "`AgentDefinition` + `AgentRegistry` supply assistant and researcher instructions, tool allowlists, budgets, and handoff relations. Effective tools are intersected by Task kind and parent chain.",
-          owns: ["assistant / researcher definitions", "tools and budgets", "effective-tool intersection"],
+          tag: "frozen policy",
+          body: "`AgentDefinition` + `AgentRegistry` supply assistant and researcher instructions, tool upper bounds, budgets, and collaboration upper bounds (`spawn_targets` / `can_handoff_to` / `allowed_workflows`); `effective_policy` is the single intersection entry.",
+          owns: ["assistant / researcher definitions", "tool and budget upper bounds", "frozen InstancePolicy / TaskPolicy"],
           boundary: "No `Agent` trait and no Runner per Agent; `AgentDefinition.model` is not consumed yet.",
-          evidence: ["agent-registry", "effective-tools"],
+          evidence: ["agent-registry", "effective-policy"],
         },
         platform: {
           tag: "platform",
-          body: "Config, AppHome, logging, signals, fault hooks, and `WorkspaceTrustStore`. Workspace Trust is a startup gate matched exactly by canonical workspace.",
-          owns: ["config and provider choice", "logging / signals", "Workspace Trust"],
+          body: "Config, AppHome, logging, signals, fault hooks, and `WorkspaceTrustStore`. `AgentConfig` also carries three opt-in agent_v1 gates and `ask_all_approvals`, all off by default.",
+          owns: ["config and provider choice", "gates and approval mode", "Workspace Trust"],
           boundary: "Trust is not per-call authorization, and it does not replace approval or the sandbox.",
-          evidence: ["trust-store", "config-defaults"],
+          evidence: ["trust-store", "config-defaults", "agent-gates"],
         },
       },
       runtimeEdges: [
         { from: "cli", to: "turn", label: "submit / resume / answer", kind: "call" },
+        { from: "turn", to: "control", label: "ControlRecord · reducer", kind: "call" },
         { from: "turn", to: "orch", label: "drive(turn, execution)", kind: "call" },
         { from: "turn", to: "host", label: "holds handle", kind: "call" },
+        { from: "control", to: "runner", label: "select stage → run", kind: "call" },
+        { from: "control", to: "state", label: "apply changes", kind: "state" },
         { from: "orch", to: "runner", label: "run task", kind: "call" },
         { from: "agentdef", to: "runner", label: "definition · tools · budget", kind: "data" },
         { from: "runner", to: "ctx", label: "build visible context", kind: "call" },
         { from: "ctx", to: "llm", label: "ChatRequest / LlmReply", kind: "call" },
         { from: "runner", to: "tools", label: "invoke approved tool", kind: "call" },
         { from: "runner", to: "host", label: "TaskHost: commit · UI", kind: "port" },
+        { from: "host", to: "control", label: "AgentV1TaskHost: commit", kind: "port" },
         { from: "orch", to: "state", label: "load task · settle", kind: "state" },
         { from: "tools", to: "state", label: "claim · finish", kind: "state" },
         { from: "host", to: "state", label: "SessionWriter", kind: "state" },
@@ -345,8 +380,8 @@ const en: SiteCopy = {
       crateNodes: {
         "agent-contracts": {
           tag: "protocols",
-          body: "Cross-crate DTOs, IDs, errors, status enums, and ports (EventStore, SessionManager, LlmTransport, …). No internal dependencies.",
-          evidence: ["workspace-cargo", "llm-port"],
+          body: "Cross-crate DTOs, IDs, errors, status enums, ports, plus value types for ControlRecord / WorkScope / TaskStage / policy. No internal dependencies.",
+          evidence: ["workspace-cargo", "llm-port", "control-record"],
         },
         "agent-platform": {
           tag: "platform",
@@ -360,8 +395,8 @@ const en: SiteCopy = {
         },
         "agent-state": {
           tag: "state policy",
-          body: "Replay, normalization, InMemoryExecutionStore, SessionWriter / Opener, and Workflow runtime state.",
-          evidence: ["writer-commit", "session-opener"],
+          body: "Replay, control reducer / journal, budget checks, normalization, Writer / Opener, and legacy Workflow runtime state.",
+          evidence: ["writer-commit", "session-opener", "control-reducer"],
         },
         "agent-storage": {
           tag: "storage implementation",
@@ -370,8 +405,8 @@ const en: SiteCopy = {
         },
         "agent-tools": {
           tag: "tools and boundaries",
-          body: "ToolCatalog, approval, path fences, OS write sandbox, CommandExecutor, and web_search.",
-          evidence: ["tool-catalog", "sandbox"],
+          body: "ToolCatalog, approval, path fences, OS write sandbox, CommandExecutor, web_search, and the cgroup process domain behind the writer gate.",
+          evidence: ["tool-catalog", "sandbox", "process-domain"],
         },
         "agent-runtime": {
           tag: "execution engine",
@@ -380,8 +415,8 @@ const en: SiteCopy = {
         },
         "agent-app": {
           tag: "composition root",
-          body: "App, TurnService, SessionRuntime / SessionHandle, view, and devtools; wires concrete implementations.",
-          evidence: ["turn-submit", "agent-registry"],
+          body: "App, TurnService, SessionRuntime / SessionHandle, the agent_v1 Turn driver, view, and devtools; wires concrete implementations.",
+          evidence: ["turn-submit", "agent-v1-drive"],
         },
         "agent-cli": {
           tag: "entry",
@@ -462,291 +497,328 @@ const en: SiteCopy = {
       diagramAlt: "Scenario sequence diagram",
       scenarios: [
         {
-          id: "qa",
-          tab: "Plain Turn",
-          tabMeta: "no tools",
-          title: "A question with no tools",
-          intro: "From input to terminal state, everything happens inside one Turn’s async call.",
-          participants: [
-            { id: "u", label: "User" },
-            { id: "cli", label: "CLI · TurnService" },
-            { id: "orch", label: "Orchestrator" },
-            { id: "run", label: "Runner · StepExecutor" },
-            { id: "ctx", label: "ContextBuilder" },
-            { id: "llm", label: "LlmTransport" },
-            { id: "writer", label: "SessionWriter" },
+          "id": "qa",
+          "tab": "Plain Turn",
+          "tabMeta": "agent_v1 · no tools",
+          "title": "An agent_v1 question",
+          "intro": "From submission to terminal state, control records are the only state authority.",
+          "participants": [
+            {
+              "id": "u",
+              "label": "User"
+            },
+            {
+              "id": "cli",
+              "label": "CLI · TurnService"
+            },
+            {
+              "id": "control",
+              "label": "Control writer · reducer"
+            },
+            {
+              "id": "run",
+              "label": "Runner · StepExecutor"
+            },
+            {
+              "id": "ctx",
+              "label": "ContextBuilder"
+            },
+            {
+              "id": "llm",
+              "label": "LlmTransport"
+            },
+            {
+              "id": "writer",
+              "label": "SessionWriter"
+            }
           ],
-          steps: [
+          "steps": [
             {
-              id: "q1",
-              from: "u",
-              to: "cli",
-              kind: "call",
-              arrowLabel: "submit message",
-              title: "Entry accepts the input",
-              detail:
-                "User input enters `TurnService::submit`, which first takes `turn_lock`. If an ActiveTurn already exists, this submission gets SessionBusy.",
-              state: "turn_lock held",
-              event: "user_input",
-              waiting: "nothing",
+              "id": "q1",
+              "from": "u",
+              "to": "cli",
+              "kind": "call",
+              "arrowLabel": "submit message",
+              "title": "Entry accepts the input",
+              "detail": "`TurnService::submit` reads the Session profile under `turn_lock`; a new Session is `agent_v1`, while a legacy Session gets a read-only rejection here.",
+              "state": "turn_lock held",
+              "event": "user_input",
+              "waiting": "nothing"
             },
             {
-              id: "q2",
-              from: "cli",
-              to: "orch",
-              kind: "call",
-              arrowLabel: "drive(turn, execution)",
-              title: "Driving starts",
-              detail:
-                "Turn and Root Task are created and set Running, then `ActiveTurn` calls `Orchestrator::drive`. This step does not call the model.",
-              state: "Turn Running · Root Task Running",
-              event: "turn_lifecycle / task_lifecycle",
-              waiting: "model step",
+              "id": "q2",
+              "from": "cli",
+              "to": "control",
+              "kind": "call",
+              "arrowLabel": "TurnRootStarted",
+              "title": "Fix one Turn",
+              "detail": "`submit_agent_v1_inner` freezes `TurnGate`, `TurnBudget`, `WorkContract`, and TaskPolicy; one ControlRecord creates the root WorkScope and root TaskStage (the first Turn also creates the lead instance and main thread).",
+              "state": "root scope Open · root stage Queued",
+              "event": "control_record",
+              "waiting": "dispatch"
             },
             {
-              id: "q3",
-              from: "orch",
-              to: "run",
-              kind: "call",
-              arrowLabel: "pick Task · run",
-              title: "Deterministic scheduling",
-              detail:
-                "Scheduler picks a runnable Task; `SingleAgentRunner` starts stepping in the same async future. There is no resident worker or job queue.",
-              state: "Task Running",
-              waiting: "Runner",
+              "id": "q3",
+              "from": "control",
+              "to": "run",
+              "kind": "call",
+              "arrowLabel": "select stage → Running",
+              "title": "Select one TaskStage",
+              "detail": "`drive_agent_v1_turn` finds the one Running stage, or the deepest Queued / Interrupted stage, in the reduced DomainState; another ControlRecord moves it to Running before reusing SingleAgentRunner / StepExecutor.",
+              "state": "TaskStage Running",
+              "waiting": "Runner"
             },
             {
-              id: "q4",
-              from: "run",
-              to: "ctx",
-              kind: "call",
-              arrowLabel: "build context",
-              title: "What the model sees",
-              detail:
-                "`ContextBuilder` takes only events visible to this Task, summary checkpoints, the goal, and failure anchors, then assembles a request within the token budget.",
-              state: "Context built",
-              waiting: "model",
+              "id": "q4",
+              "from": "run",
+              "to": "ctx",
+              "kind": "call",
+              "arrowLabel": "build context",
+              "title": "What the model sees",
+              "detail": "ContextBuilder reads only what `visible_to_model_v1` allows: Shared in the same thread, Task(t) for the current Task, summary checkpoints, and explicitly materialized boundary content.",
+              "state": "Context built",
+              "waiting": "model"
             },
             {
-              id: "q5",
-              from: "ctx",
-              to: "llm",
-              kind: "call",
-              arrowLabel: "complete_stream(request)",
-              title: "One think",
-              detail:
-                "With a UI sink it uses `complete_stream`; otherwise `complete`. Streaming sends text deltas to the UI; usage, tool calls, and finish reason stay in the final reply.",
-              state: "LLM call in flight",
-              event: "usage",
-              waiting: "reply / first token",
+              "id": "q5",
+              "from": "ctx",
+              "to": "llm",
+              "kind": "call",
+              "arrowLabel": "complete_stream(request)",
+              "title": "One think",
+              "detail": "With a UI sink it calls complete_stream; streaming sends only text deltas to the UI. With `agent_v1_budget_gate` on, the call also reserves tokens in the WorkScope ledger and records usage first.",
+              "state": "LLM call in flight",
+              "event": "usage",
+              "waiting": "reply / first token"
             },
             {
-              id: "q6",
-              from: "llm",
-              to: "run",
-              kind: "return",
-              arrowLabel: "LlmReply",
-              title: "The reply returns to Runner",
-              detail:
-                "The model returned no tool calls. StepExecutor finishes act and persists the successful call’s usage. If verification or plan obligations are configured, the completion gate still has to pass.",
-              state: "StepOutcome::Completed (candidate)",
-              event: "assistant_message",
-              waiting: "completion gate",
+              "id": "q6",
+              "from": "llm",
+              "to": "run",
+              "kind": "return",
+              "arrowLabel": "LlmReply",
+              "title": "Reply returns to the Runner",
+              "detail": "The model returns final text. After the StepExecutor completion gate, the outcome goes back to the driver; this path writes no TurnLifecycle / TaskLifecycle event.",
+              "state": "StepOutcome::Completed (candidate)",
+              "event": "assistant_message",
+              "waiting": "completion gate"
             },
             {
-              id: "q7",
-              from: "run",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "commit events",
-              title: "Written down is what counts",
-              detail:
-                "TaskHost commits the message and usage through `SessionWriter`. Write failures and projection lag each have their own path; Runner does not silently succeed because a commit failed.",
-              state: "events written to JSONL",
-              event: "assistant_message / usage",
-              waiting: "settle",
+              "id": "q7",
+              "from": "run",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "commit events",
+              "title": "Written, then it counts",
+              "detail": "AgentV1TaskHost appends snapshots and drafts through the same SessionWriter; control state and visible records share one JSONL log, but state is reduced only from control records.",
+              "state": "events in JSONL",
+              "event": "assistant_message / usage",
+              "waiting": "settle"
             },
             {
-              id: "q8",
-              from: "orch",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "settle Task → Turn",
-              title: "Settlement is two commits",
-              detail:
-                "Task reaches Completed first, then Turn reaches Completed—two independent commits, not a cross-store transaction. That ordering opens a recovery window, covered in chapter 05.",
-              state: "Turn Completed · Task Completed",
-              event: "turn_lifecycle",
-              waiting: "caller",
+              "id": "q8",
+              "from": "control",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "close_record (one ControlRecord)",
+              "title": "One record closes it",
+              "detail": "TransitionTaskStage(Completed) and CloseWorkScope share one ControlRecord; the reducer applies all or nothing. Turn state is derived from the root WorkScope, not settled separately.",
+              "state": "TaskStage Completed · WorkScope Closed",
+              "event": "control_record",
+              "waiting": "reducer"
             },
             {
-              id: "q9",
-              from: "orch",
-              to: "cli",
-              kind: "return",
-              arrowLabel: "TurnView",
-              title: "Result returned",
-              detail:
-                "`TurnService` returns the TurnView to the CLI. The Turn ends and turn_lock is released. The next input starts a new Turn.",
-              state: "terminal",
-              waiting: "nothing",
-            },
+              "id": "q9",
+              "from": "control",
+              "to": "cli",
+              "kind": "return",
+              "arrowLabel": "TurnView",
+              "title": "Return the result",
+              "detail": "`view_agent_v1` builds a TurnView from the reduced scope / stage, including the wait chain, budget, and quarantine views; turn_lock is released.",
+              "state": "terminal",
+              "waiting": "nothing"
+            }
           ],
-          afterword:
-            "There is no hidden “retry the task once” in this path. Model transport has its own transient-error retry, but that is a request policy, not a Task restart.",
-          boundary:
-            "Task and Turn settle separately. If the process exits just after the first commit, recovery sees a terminal Task and a non-terminal Turn; current resume paths may not be able to continue it.",
-          evidence: ["turn-submit", "runner-run", "step-executor", "writer-commit", "completion-gate"],
+          "afterword": "There is no hidden auto-retry step. Transport-level transient retries remain a request-level budget; agent_v1 never auto-restarts a Task, and legacy Sessions are never auto-resumed.",
+          "boundary": "A control record does not exist before fsync and lands whole after it; external tool side effects are outside that atomic boundary.",
+          "evidence": [
+            "turn-submit",
+            "turn-lock",
+            "turn-root-started",
+            "agent-v1-drive",
+            "context-visibility-v1",
+            "agent-v1-close",
+            "control-reducer"
+          ]
         },
         {
-          id: "approval",
-          tab: "Tool approval",
-          tabMeta: "Bash · human in the loop",
-          title: "A Bash call: stop first, then continue",
-          intro: "Approval is part of a durable state machine. A model proposing a call does not mean it will run.",
-          participants: [
-            { id: "human", label: "User · CLI" },
-            { id: "llm", label: "LLM response" },
-            { id: "step", label: "StepExecutor" },
-            { id: "catalog", label: "ToolCatalog · Approval" },
-            { id: "service", label: "TurnService" },
-            { id: "writer", label: "SessionWriter" },
-            { id: "command", label: "CommandExecutor" },
+          "id": "approval",
+          "tab": "Tool approval",
+          "tabMeta": "Bash · writer gate",
+          "title": "Bash: stop, decide, then continue",
+          "intro": "Approval is still part of the durable state machine. The difference is that agent_v1 makes the TaskStage Waiting through a control record, and write tools exist only with the writer gate on.",
+          "participants": [
+            {
+              "id": "human",
+              "label": "User · CLI"
+            },
+            {
+              "id": "llm",
+              "label": "LLM reply"
+            },
+            {
+              "id": "step",
+              "label": "StepExecutor"
+            },
+            {
+              "id": "catalog",
+              "label": "ToolCatalog · Approval"
+            },
+            {
+              "id": "service",
+              "label": "TurnService · control"
+            },
+            {
+              "id": "writer",
+              "label": "SessionWriter"
+            },
+            {
+              "id": "command",
+              "label": "CommandExecutor"
+            }
           ],
-          steps: [
+          "steps": [
             {
-              id: "a1",
-              from: "llm",
-              to: "step",
-              kind: "return",
-              arrowLabel: "tool_call(Bash)",
-              title: "The model proposes a tool call",
-              detail:
-                "The think LlmReply contains a Bash call. StepExecutor checks the current Task, Plan mode, and arguments.",
-              state: "model response received",
-              event: "assistant_message",
-              waiting: "tool plan",
+              "id": "a1",
+              "from": "llm",
+              "to": "step",
+              "kind": "return",
+              "arrowLabel": "tool_call(Bash)",
+              "title": "The model proposes a call",
+              "detail": "The think LlmReply carries a Bash call. Bash enters the TaskPolicy allowed_tools only with `agent_v1_writer_gate` on.",
+              "state": "model reply received",
+              "event": "assistant_message",
+              "waiting": "tool plan"
             },
             {
-              id: "a2",
-              from: "step",
-              to: "catalog",
-              kind: "call",
-              arrowLabel: "plan_calls / decide_call",
-              title: "Decide whether a human is needed",
-              detail:
-                "The effective tool and arguments must be valid. Bash’s ToolSpec explicitly declares `requires_confirmation = true`: it never auto-allows by command name, AST, or risk tier. If any call in a response needs approval, the other calls wait with the whole batch.",
-              state: "NeedsApproval",
-              event: "tool_call",
-              waiting: "human approval",
+              "id": "a2",
+              "from": "step",
+              "to": "catalog",
+              "kind": "call",
+              "arrowLabel": "plan_calls / decide_call",
+              "title": "Decide whether a human is needed",
+              "detail": "Tool and arguments must be valid. Bash’s ToolSpec declares requires_confirmation = true: no command name, AST, or risk tier auto-approves it; a response containing a call needing approval waits as one batch.",
+              "state": "NeedsApproval",
+              "event": "tool_call",
+              "waiting": "human approval"
             },
             {
-              id: "a3",
-              from: "step",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "AwaitingApproval",
-              title: "Write the wait into the log",
-              detail:
-                "`request_tool` persists a ToolLifecycle snapshot and batch index. Pending is not a table; it is an in-memory index derived from these events.",
-              state: "Turn / Task WaitingForConfirmation · Tool AwaitingApproval",
-              event: "tool_lifecycle",
-              waiting: "human decision",
+              "id": "a3",
+              "from": "step",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "ToolLifecycle · AwaitingApproval",
+              "title": "Write the wait into the log",
+              "detail": "`request_tool` writes the ToolLifecycle snapshot and batch index; ToolLifecycle is Audit visibility and never enters model context. Pending is derived from these events.",
+              "state": "Tool AwaitingApproval",
+              "event": "tool_lifecycle",
+              "waiting": "control record"
             },
             {
-              id: "a4",
-              from: "step",
-              to: "human",
-              kind: "pause",
-              arrowLabel: "pause and ask",
-              title: "Stop",
-              detail:
-                "Runner stops advancing this Turn. The UI shows the call and arguments and waits for approval, rejection, or modified arguments; approvals have no expiry.",
-              state: "waiting",
-              waiting: "user",
+              "id": "a4",
+              "from": "step",
+              "to": "service",
+              "kind": "call",
+              "arrowLabel": "TransitionTaskStage → Waiting",
+              "title": "The TaskStage starts waiting",
+              "detail": "The Runner returns NeedsConfirmation; `agent_v1_wait` writes one ControlRecord moving the TaskStage to Waiting(Approval) with a wait_reason. Waiting is durable state, not UI state.",
+              "state": "Waiting(Approval)",
+              "event": "control_record",
+              "waiting": "human decision"
             },
             {
-              id: "a5",
-              from: "human",
-              to: "service",
-              kind: "call",
-              arrowLabel: "approve batch",
-              title: "The human decides",
-              detail:
-                "Approval is recorded for the whole batch. The CLI currently submits an empty `modified_arguments`; the lower-level API allows edits, so this remains a boundary worth watching.",
-              state: "decision submitted",
-              event: "tool_lifecycle",
-              waiting: "resume",
+              "id": "a5",
+              "from": "service",
+              "to": "human",
+              "kind": "pause",
+              "arrowLabel": "pause and ask",
+              "title": "Stop here",
+              "detail": "This submit returns the pending batch and the driver exits. The UI shows the call and arguments and waits for approve, reject, or edited arguments; approval has no expiry, while a deadline terminalizes the scope.",
+              "state": "waiting",
+              "waiting": "user"
             },
             {
-              id: "a6",
-              from: "service",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "record_decision → resume",
-              title: "Persist first, then resume",
-              detail:
-                "The decision enters the event stream; resume creates a new ExecutionId / attempt. An approval already exists, so the full decide_call is not run again.",
-              state: "Approved → new attempt",
-              event: "tool_lifecycle",
-              waiting: "claim",
+              "id": "a6",
+              "from": "human",
+              "to": "service",
+              "kind": "call",
+              "arrowLabel": "approve / reject batch",
+              "title": "The human decision",
+              "detail": "The decision is recorded per batch. `DecisionInput.modified_arguments` still exists and the CLI passes None; the lower-level API still accepts edits—a boundary that has not been closed.",
+              "state": "decision submitted",
+              "event": "tool_lifecycle",
+              "waiting": "resume"
             },
             {
-              id: "a7",
-              from: "service",
-              to: "command",
-              kind: "call",
-              arrowLabel: "run approved Bash",
-              title: "Execution and isolation are two layers",
-              detail:
-                "Bash’s `CommandExecutor` claims its own lifecycle. It validates cwd, clears the environment and injects an allowlist, applies timeouts and output bounds, starts a process group, and applies an OS write sandbox only when available.",
-              state: "Running",
-              waiting: "command exit",
+              "id": "a7",
+              "from": "service",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "ToolLifecycle decision + ControlRecord",
+              "title": "Persist first, then resume",
+              "detail": "Approval writes ToolLifecycle (Approved); `resume_agent_v1_approval` writes a second ControlRecord moving the TaskStage from Waiting to Running and prepares to restart the Runner.",
+              "state": "Approved → Running",
+              "event": "control_record",
+              "waiting": "execution"
             },
             {
-              id: "a8",
-              from: "command",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "finish + ToolResult",
-              title: "The outcome enters the log",
-              detail:
-                "The success or failure lifecycle, output, cwd checkpoint, and paired ToolResult are written. A cancel or failed cleanup confirmation may produce OutcomeUnknown instead of being called success.",
-              state: "Succeeded / Failed / OutcomeUnknown",
-              event: "tool_lifecycle / tool_result",
-              waiting: "next think",
+              "id": "a8",
+              "from": "service",
+              "to": "command",
+              "kind": "call",
+              "arrowLabel": "run the approved Bash",
+              "title": "The writer-effect isolation layer",
+              "detail": "With the writer gate on, Bash uses the writer-effect bridge: register a cgroup v2 process domain → admission → CommandExecutor runs inside it → empty-domain evidence. Without cgroup v2 it fails closed and never falls back to a legacy shell.",
+              "state": "Running",
+              "waiting": "command exit"
             },
             {
-              id: "a9",
-              from: "step",
-              to: "llm",
-              kind: "call",
-              arrowLabel: "next think",
-              title: "The model sees the tool result",
-              detail: "The next context includes the ToolResult. The model can call another tool or give a final reply.",
-              state: "Task Running",
-              waiting: "model",
+              "id": "a9",
+              "from": "command",
+              "to": "writer",
+              "kind": "commit",
+              "arrowLabel": "ToolResult + QuiescenceConfirmed",
+              "title": "The result enters the log",
+              "detail": "Lifecycle, output, cwd checkpoint, and paired ToolResult enter the log. A clean terminal state needs the process domain confirmed empty; otherwise the path is OutcomeUnknown + quarantine.",
+              "state": "Succeeded / Failed / OutcomeUnknown",
+              "event": "tool_lifecycle / tool_result",
+              "waiting": "next think"
             },
             {
-              id: "a10",
-              from: "step",
-              to: "writer",
-              kind: "commit",
-              arrowLabel: "completion gate → settle",
-              title: "Close through the gate",
-              detail:
-                "Once no tool work is pending, completion gate checks verification and accepted-plan obligations. Only then do Task and Turn settle.",
-              state: "Task / Turn Completed",
-              event: "turn_lifecycle",
-              waiting: "TurnView",
-            },
+              "id": "a10",
+              "from": "step",
+              "to": "service",
+              "kind": "commit",
+              "arrowLabel": "completion gate → close_record",
+              "title": "Close through the gate",
+              "detail": "With no pending tool and the completion gate passed, close_record ends the stage and scope in one ControlRecord and returns the TurnView.",
+              "state": "TaskStage / WorkScope Closed",
+              "event": "control_record",
+              "waiting": "TurnView returned"
+            }
           ],
-          afterword:
-            "A rejected call writes a Rejected ToolResult; on cancellation a Running tool conservatively falls to OutcomeUnknown. Without reconcile, resume paths will not pick it up and execute it again.",
-          boundary:
-            "Approval answers “may this happen?” It does not give Bash read isolation, network isolation, or full resource limits. Approved execution still sits inside the next layer of sandbox and process control.",
-          evidence: ["bash-confirm", "approval-confined", "tool-status", "command-exec", "writer-commit"],
-        },
+          "afterword": "A rejected call writes a Rejected ToolResult; a Running tool whose cancellation / cleanup is unknown lands in OutcomeUnknown and needs an explicit reconcile. Nothing is retried automatically.",
+          "boundary": "Approval answers “may this run”, not OS isolation. The writer gate only unlocks write policy; Bash’s process domain and OS write sandbox are a separate layer, and reads and network remain unisolated.",
+          "evidence": [
+            "bash-confirm",
+            "approval-confined",
+            "tool-status",
+            "command-exec",
+            "writer-effect",
+            "process-domain",
+            "agent-v1-close"
+          ]
+        }
       ],
     },
     plan: {
@@ -810,455 +882,1011 @@ const en: SiteCopy = {
     },
   },
   collaboration: {
-    header: {
-      index: "04",
-      kicker: "TASK TREE / 协作",
-      title: "It looks like multiple Agents; it is a Task tree",
-      lede: "Handoff, Delegation, Fork, and Workflow share one event history, one process, and one Store. What changes is Task parentage, effective tools, and how results return—not a few new resident Agents.",
+    "header": {
+      "index": "04",
+      "kicker": "COLLABORATION / WORK SCOPE TREE",
+      "title": "Not resident Agents. A WorkScope tree.",
+      "lede": "agent_v1 separates identity, waiting, and context: an AgentInstance owns a thread, a WorkScope owns waiting, budget, and delivery, and a TaskStage lives for one stage. spawn, handoff, and workflow all write into the same JSONL and all first pass agent_v1_multi_agent_gate, which starts off."
     },
-    explorer: {
-      title: "Four ways to reshape the Task tree",
-      description: "Pick one. The graph shows task relationships only; tool intersection, merge behavior, and limits live beside it.",
-      modeLabel: "Collaboration mode",
-      resultLabel: "What actually happens",
-      caveatLabel: "Boundary",
-      diagramAlt: "Collaboration topology diagram",
-      modes: [
+    "explorer": {
+      "title": "Four collaboration topologies; three are new paths",
+      "description": "Choose one. The graph only shows scope / stage / thread relations; effective policy, budget, and boundary are beside it.",
+      "modeLabel": "Collaboration mode",
+      "resultLabel": "What actually happens",
+      "caveatLabel": "Boundary",
+      "diagramAlt": "Collaboration topology",
+      "modes": [
         {
-          id: "handoff",
-          label: "Handoff",
-          badge: "reachable by default",
-          badgeTone: "commit",
-          summary: "`transfer_to_agent` replaces the root-chain Task with a new role in the same Turn.",
-          direction: "LR",
-          nodes: [
-            { id: "old", label: "Old Root Task", tone: "human" },
-            { id: "new", label: "Handoff Task", tone: "model" },
+          "id": "spawn",
+          "label": "Spawn",
+          "badge": "gate off by default",
+          "badgeTone": "warn",
+          "summary": "`spawn_agent` gives a subtask a child WorkScope, new Worker thread, and new AgentInstance; the parent TaskStage waits for one delivery.",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "parent",
+              "label": "Parent TaskStage · Waiting(Children)",
+              "tone": "model"
+            },
+            {
+              "id": "child",
+              "label": "child WorkScope · Worker thread",
+              "tone": "neutral"
+            },
+            {
+              "id": "result",
+              "label": "TaskResultDelivered · one ToolResult",
+              "tone": "commit"
+            }
           ],
-          edges: [{ from: "old", to: "new", label: "transfer_to_agent · same Turn", kind: "call" }],
-          bullets: [
-            "The model calls `transfer_to_agent`; `StepExecutor` returns `TaskOutcome::Transferred`, and Orchestrator validates the root chain and capability before creating `TaskKind::Handoff`.",
-            "The old Task is closed as HandedOff; `Turn.root_task_id` points to the new Task. No new Session and no new process.",
-            "The new role brings its own instructions and tools, but effective tools are intersected along the handoff chain. The default assistant can hand off to researcher.",
+          "edges": [
+            {
+              "from": "parent",
+              "to": "child",
+              "label": "spawn_agent · SpawnCommitted",
+              "kind": "call"
+            },
+            {
+              "from": "child",
+              "to": "result",
+              "label": "WorkScopeClosed",
+              "kind": "state"
+            }
           ],
-          caveat: "Handoff total limit 4, depth limit 3; only a root-chain Task can start one. It is not parallel collaboration and has no separate permission domain.",
-          evidence: ["scheduler-limits", "effective-tools", "task-kind"],
+          "bullets": [
+            "The entry is `spawn_agent`, allowed only when `allowed_tools` and `spawn_targets` both allow it. One `SpawnCommitted` control record creates the Worker instance / thread, child WorkScope (with WorkContract), first stage, and budget reservation, and sets the parent TaskStage to `Waiting(Children)`.",
+            "The new thread contains only its WorkContract, current tool results, and explicit `ContextMaterialized`; it never sees the parent thread’s raw text. The child scope’s terminal result is delivered once; `TaskResultDelivered` is also the ToolResult for the parent’s spawn call.",
+            "`agent_v1_multi_agent_gate` is off by default, so the default assistant loses spawn_agent. When enabled, spawn_targets still only names researcher; `effective_policy` intersects the new policy with the parent."
+          ],
+          "caveat": "No parallel writes: one Session has at most one Running TaskStage; multiple spawns in one response are rejected as a batch. Defaults: depth 3, 8 AgentInstances per Turn.",
+          "evidence": [
+            "agent-gates",
+            "spawn-committed",
+            "context-materialized",
+            "turn-limits",
+            "effective-policy"
+          ]
         },
         {
-          id: "delegation",
-          label: "Delegation",
-          badge: "not default-reachable",
-          badgeTone: "warn",
-          summary: "The parent waits for children; a child result returns as a ToolResult to the parent model. No Aggregator Agent.",
-          direction: "LR",
-          nodes: [
-            { id: "parent", label: "Parent Task", tone: "model" },
-            { id: "child1", label: "Delegation Task", tone: "neutral" },
-            { id: "child2", label: "Delegation Task", tone: "neutral" },
+          "id": "handoff",
+          "label": "Handoff",
+          "badge": "gate off by default",
+          "badgeTone": "warn",
+          "summary": "`transfer_to_agent` replaces one stage only on the root / main thread: same WorkScope, same thread, new TaskStage, new Handoff instance.",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "old",
+              "label": "old TaskStage → HandedOff",
+              "tone": "model"
+            },
+            {
+              "id": "new",
+              "label": "new TaskStage · new Handoff instance",
+              "tone": "human"
+            }
           ],
-          edges: [
-            { from: "parent", to: "child1", label: "delegate_task", kind: "call" },
-            { from: "parent", to: "child2", label: "delegate_task", kind: "call" },
+          "edges": [
+            {
+              "from": "old",
+              "to": "new",
+              "label": "transfer_to_agent · HandoffCommitted",
+              "kind": "call"
+            }
           ],
-          bullets: [
-            "In one commit, `delegate_task` sets the parent to WaitingForChildren and creates child Tasks. The parent does not resume until the last valid child finishes.",
-            "Each child result becomes a delegate ToolResult of the parent, which the parent model synthesizes. There is no separate aggregator Agent and no parent-child RPC.",
-            "The runtime supports it, but the default product path does not expose it: the assistant has `can_delegate=true` yet no `delegate_task` in its tool list. A custom AgentDefinition / Registry is required.",
+          "bullets": [
+            "The entry is a model call to `transfer_to_agent`, allowed only from a root WorkScope stage. One `HandoffCommitted` marks the old TaskStage HandedOff and creates a new TaskStage and Handoff instance in the same WorkScope; no new scope, no new thread, no TaskResult.",
+            "The WorkContract and BudgetLedger belong to the WorkScope and are neither copied nor reset; the new TaskPolicy = frozen(target) ∩ old TaskPolicy ∩ TurnGate, so capability can only tighten.",
+            "Shared history in the same thread remains, but the old stage’s Task(t) tool detail does not become visible; the handoff must carry a bounded handoff_note."
           ],
-          caveat: "Delegation depth limit 3, at most 4 active child Tasks; parent and children share workspace, Sandbox, Store, and transport.",
-          evidence: ["delegation-depth", "effective-tools", "control-plane", "agent-registry"],
+          "caveat": "Only a root stage can Handoff; Worker / WorkflowNode return via spawn. The multi-agent gate is off by default; `max_handoffs` defaults to 4.",
+          "evidence": [
+            "agent-gates",
+            "handoff-committed",
+            "effective-policy",
+            "turn-limits"
+          ]
         },
         {
-          id: "fork",
-          label: "Fork",
-          badge: "reachable by default",
-          badgeTone: "commit",
-          summary: "`fork_tasks` creates 1–4 Branches. Two or more run concurrently as one batch in the same Tokio task.",
-          direction: "TB",
-          nodes: [
-            { id: "parent", label: "Parent Task", tone: "model" },
-            { id: "a", label: "Branch A", tone: "neutral" },
-            { id: "b", label: "Branch B", tone: "neutral" },
-            { id: "c", label: "Branch C", tone: "neutral" },
-            { id: "d", label: "Branch D", tone: "neutral" },
-            { id: "merge", label: "Merge gate", tone: "commit" },
+          "id": "workflow",
+          "label": "Workflow",
+          "badge": "fixed flow",
+          "badgeTone": "neutral",
+          "summary": "`run_workflow` starts a non-LLM WorkflowRun controller; each node gets its own Worker thread and child WorkScope.",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "initiator",
+              "label": "initiating TaskStage · main thread",
+              "tone": "model"
+            },
+            {
+              "id": "run",
+              "label": "WorkflowRun controller",
+              "tone": "human"
+            },
+            {
+              "id": "node1",
+              "label": "node WorkScope · Worker thread",
+              "tone": "neutral"
+            },
+            {
+              "id": "node2",
+              "label": "node WorkScope · Worker thread",
+              "tone": "neutral"
+            },
+            {
+              "id": "terminal",
+              "label": "run terminal → one delivery",
+              "tone": "commit"
+            }
           ],
-          edges: [
-            { from: "parent", to: "a", label: "fork", kind: "call" },
-            { from: "parent", to: "b", label: "fork", kind: "call" },
-            { from: "parent", to: "c", label: "fork", kind: "call" },
-            { from: "parent", to: "d", label: "fork", kind: "call" },
-            { from: "a", to: "merge", label: "result", kind: "merge" },
-            { from: "b", to: "merge", label: "result", kind: "merge" },
-            { from: "c", to: "merge", label: "result", kind: "merge" },
-            { from: "d", to: "merge", label: "result", kind: "merge" },
+          "edges": [
+            {
+              "from": "initiator",
+              "to": "run",
+              "label": "run_workflow",
+              "kind": "call"
+            },
+            {
+              "from": "run",
+              "to": "node1",
+              "label": "WorkflowStarted",
+              "kind": "call"
+            },
+            {
+              "from": "node1",
+              "to": "node2",
+              "label": "WorkflowAdvanced",
+              "kind": "state"
+            },
+            {
+              "from": "node2",
+              "to": "terminal",
+              "label": "terminal → TaskResultDelivered",
+              "kind": "state"
+            }
           ],
-          bullets: [
-            "One Branch uses plain serial scheduling; two or more enter `drive_parallel_batch`. Their futures `join_all` in the same Tokio task and pass results to one committer; no `tokio::spawn`, separate thread, or process.",
-            "MergePolicy supports All / Any / FirstSuccess; FirstSuccess persists a winner and cancels the losing siblings.",
-            "Each Branch rebuilds budgets and Guards, and shares workspace, Sandbox, ToolCatalog, ExecutionStore, and transport.",
+          "bullets": [
+            "`run_workflow` is allowed only from a root / main-thread stage and only for a workflow id in `allowed_workflows`. `WorkflowStarted` freezes the input snapshot and creates the first node scope / worker; intermediate node results go only to the WorkflowRun controller.",
+            "WorkflowDef is still static Sequential / Loop (built-in research_summary). Each node gets a new AgentInstance / thread / child WorkScope; its policy is intersected through effective_policy with the initiating stage.",
+            "A node failure is fail-fast; only a terminal WorkflowRun delivers its final result back to the initiating Task once via TaskResultDelivered and settles its budget."
           ],
-          caveat: "A single Branch does not use multi-Branch merge rules or the default 120-second deadline. Parallel batches have a default deadline; cancellation cannot write a terminal state while dropping a still-running future.",
-          evidence: ["fork-range", "branch-deadline", "scheduler-limits"],
+          "caveat": "Not an arbitrary DAG and not an LLM planner. multi_agent_gate is off by default; WorkflowRun itself calls no model and is not an AgentInstance.",
+          "evidence": [
+            "agent-gates",
+            "workflow-started",
+            "workflow-advanced",
+            "workflow-builtin",
+            "effective-policy"
+          ]
         },
         {
-          id: "workflow",
-          label: "Workflow",
-          badge: "one built-in",
-          badgeTone: "neutral",
-          summary: "The Root controller Task does not call an LLM; it advances a cursor through a Sequential / Loop node sequence.",
-          direction: "LR",
-          nodes: [
-            { id: "ctrl", label: "Root controller", tone: "human" },
-            { id: "n1", label: "WorkflowNode", tone: "model" },
-            { id: "n2", label: "WorkflowNode", tone: "model" },
+          "id": "legacy-fork",
+          "label": "Legacy Fork",
+          "badge": "read-only history",
+          "badgeTone": "neutral",
+          "summary": "Old fork_tasks, delegate_task, and parallel Branch can still be read from old logs, but new Sessions no longer write them: legacy is read-only in this build.",
+          "direction": "TB",
+          "nodes": [
+            {
+              "id": "parent",
+              "label": "Legacy Root Task",
+              "tone": "model"
+            },
+            {
+              "id": "a",
+              "label": "Branch A",
+              "tone": "neutral"
+            },
+            {
+              "id": "b",
+              "label": "Branch B",
+              "tone": "neutral"
+            },
+            {
+              "id": "c",
+              "label": "Branch C",
+              "tone": "neutral"
+            },
+            {
+              "id": "d",
+              "label": "Branch D",
+              "tone": "neutral"
+            },
+            {
+              "id": "merge",
+              "label": "Merge gate",
+              "tone": "commit"
+            }
           ],
-          edges: [
-            { from: "ctrl", to: "n1", label: "step", kind: "call" },
-            { from: "n1", to: "n2", label: "next", kind: "call" },
+          "edges": [
+            {
+              "from": "parent",
+              "to": "a",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "parent",
+              "to": "b",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "parent",
+              "to": "c",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "parent",
+              "to": "d",
+              "label": "fork",
+              "kind": "call"
+            },
+            {
+              "from": "a",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            },
+            {
+              "from": "b",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            },
+            {
+              "from": "c",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            },
+            {
+              "from": "d",
+              "to": "merge",
+              "label": "result",
+              "kind": "merge"
+            }
           ],
-          bullets: [
-            "WorkflowDef supports only static Sequential / Loop; the built-in `research_summary` is researcher → assistant.",
-            "The controller creates `TaskKind::WorkflowNode` Tasks by cursor. Nodes are ordinary Tasks using the same Runner, not a new graph-execution engine.",
-            "WorkflowNode tools come directly from the target Agent’s set, unlike ordinary Handoff intersection. Nodes cannot hand off but can create Delegation / Fork.",
+          "bullets": [
+            "`TaskKind::Branch`, MergePolicy, and parallel futures in one Tokio task are 86f314e legacy semantics; `agent_v1` has no fork_tasks and rejects it.",
+            "The legacy Session write path is closed: opening returns a read-only event snapshot with no writer lease, projection repair, or normalization writes.",
+            "Legacy delegate_task exists only in the read-only legacy view; the new spawn replaces it with a child WorkScope and a single-use Worker thread."
           ],
-          caveat: "This is a bounded sequential / loop controller, not a general DAG. The asymmetric tool inheritance is current behavior, not a rule to assume everywhere.",
-          evidence: ["workflow-builtin", "task-kind", "effective-tools"],
+          "caveat": "It only helps read old logs and is not a capability you can run. Rolling back to an old binary needs the pre-upgrade backup; that binary also cannot read the new schema v5 storage.",
+          "evidence": [
+            "profile-decision",
+            "legacy-cutover",
+            "fork-range",
+            "branch-deadline",
+            "delegation-depth"
+          ]
+        }
+      ]
+    },
+    "formula": {
+      "title": "Effective policy only intersects",
+      "expression": "Root = instancePolicy ∩ TurnGate · Spawn / Handoff / WorkflowNode = target ∩ predecessor ∩ TurnGate",
+      "cases": [
+        {
+          "kind": "Root",
+          "rule": "lead’s InstancePolicy ∩ the new TurnGate; the first Turn freezes the definition snapshot."
         },
+        {
+          "kind": "Spawn",
+          "rule": "target definition frozen and intersected with the parent TaskPolicy; writer_capable can only tighten."
+        },
+        {
+          "kind": "Handoff",
+          "rule": "new Task and Handoff instance inside the same WorkScope: target ∩ old TaskPolicy ∩ TurnGate."
+        },
+        {
+          "kind": "WorkflowNode",
+          "rule": "new child WorkScope / Worker thread per node; also target ∩ predecessor ∩ TurnGate."
+        }
       ],
+      "caveat": "`agent_v1_multi_agent_gate` is off by default and first strips spawn_agent / transfer_to_agent / run_workflow; with `agent_v1_writer_gate` off it grants no writer tools. Legacy effective_tools and can_delegate no longer serve the new path.",
+      "evidence": [
+        "effective-policy",
+        "agent-gates",
+        "agent-registry",
+        "control-plane"
+      ]
     },
-    formula: {
-      title: "Effective tools intersect by Task kind",
-      expression: "Root = definition.tools · Handoff / Delegation / Branch = parent ∩ target · WorkflowNode = target",
-      cases: [
-        { kind: "Root", rule: "Uses AgentDefinition.tools." },
-        { kind: "Handoff", rule: "Intersects along the handoff chain and target tools; prior capability cannot silently grow." },
-        { kind: "Delegation / Branch", rule: "Intersection of the parent’s effective tools and the target’s tools." },
-        { kind: "WorkflowNode", rule: "Uses the target Agent’s tool set directly (a current asymmetry)." },
+    "limits": {
+      "title": "Limits belong to the Turn or to one stage",
+      "stats": [
+        {
+          "value": "8",
+          "label": "AgentInstances per Turn",
+          "note": "TurnLimits.max_agents"
+        },
+        {
+          "value": "3",
+          "label": "spawn depth",
+          "note": "max_spawn_depth"
+        },
+        {
+          "value": "4",
+          "label": "handoffs",
+          "note": "max_handoffs"
+        },
+        {
+          "value": "1",
+          "label": "Running TaskStage at a time",
+          "note": "serialized per Session"
+        },
+        {
+          "value": "48",
+          "label": "default max_steps / stage",
+          "note": "from AgentConfig"
+        },
+        {
+          "value": "off",
+          "label": "multi-agent gate default",
+          "note": "AC-21 recommends keeping it off"
+        }
       ],
-      caveat:
-        "`can_delegate`, `can_handoff_to`, and the tool allowlist are distinct constraints. The default assistant has no `delegate_task`, so “the runtime supports Delegation” does not mean “a default conversation can trigger it”.",
-      evidence: ["effective-tools", "agent-registry", "control-plane"],
+      "note": "TurnLimits freeze on the Turn; budget, steps, and deadline follow the WorkScope BudgetLedger / TaskPolicy. The default agent_v1 deadline is unset.",
+      "evidence": [
+        "turn-limits",
+        "agent-gates",
+        "config-defaults",
+        "ac21-record"
+      ]
     },
-    limits: {
-      title: "Limits are per-Task guardrails",
-      stats: [
-        { value: "4", label: "total handoffs", note: "MAX_HANDOFFS" },
-        { value: "3", label: "handoff / delegation depth", note: "two separate constants" },
-        { value: "4", label: "active child Tasks", note: "MAX_PARALLEL_TASKS" },
-        { value: "1–4", label: "Fork Branches", note: "parallel only at 2+" },
-        { value: "120s", label: "default parallel-Branch deadline", note: "not applied to one Branch" },
-        { value: "per Task", label: "steps / tokens / tool budgets", note: "not shared across the Turn" },
-      ],
-      note: "Scheduler checks these limits. They do not stop one tool from running longer than expected; execution timeout is CommandPolicy.",
-      evidence: ["scheduler-limits", "delegation-depth", "branch-deadline", "fork-range", "config-defaults"],
-    },
-    stateMachine: {
-      title: "Task state machine: pausing is not finishing",
-      body: "`Interrupted` is not a terminal Task state; on explicit resume it can return to Running (or to Queued first for a parallel batch). `Completed / Failed / Cancelled` are terminal. The complete transition table lives in `agent-state`, and this diagram is generated from the same table.",
-      note: "The key to concurrency and recovery: a Waiting state means something has not come back yet; Interrupted means the process is gone right now but can still be resumed.",
-      evidence: ["task-status", "task-transitions"],
-    },
+    "stateMachine": {
+      "title": "The TaskStage state machine: Waiting is not the end",
+      "body": "`TaskStageStatus` has eight values. Waiting carries a `wait_reason` (Children / Approval / Answer / ToolReconcile / WorkspaceQuarantine), and `HandedOff` ends a stage without a result. The nine-value legacy AgentTaskStatus is for reading old logs only.",
+      "note": "The full table is TASK_STAGE in `agent-state::execution::state`; Queued only goes to Running / Cancelled, and a terminal state never changes.",
+      "evidence": [
+        "task-stage-transitions",
+        "task-stage",
+        "task-status"
+      ]
+    }
   },
   state: {
-    header: {
-      index: "05",
-      kicker: "TRUTH & RECOVERY / 状态与恢复",
-      title: "What counts as truth after the process dies",
-      lede: "The easiest mistake here is reading “there is a database” as “the database stores state.” In this runtime the event log is authoritative. SQLite makes queries and takeover faster, but it can lag, can be rebuilt, and shares no transaction with JSONL.",
+    "header": {
+      "index": "05",
+      "kicker": "TRUTH & RECOVERY / 状态与恢复",
+      "title": "What counts as fact, and what survives a crash",
+      "lede": "It is easy to mistake “there is a database” for “the database stores the state”. Here JSONL control records are authoritative; SQLite can lag, can be rebuilt, and does not share a transaction with JSONL."
     },
-    persistence: {
-      title: "Writing and opening: two protocols",
-      description:
-        "A Session has two critical paths. Writing appends the authoritative log first. Opening repairs and aligns first, then rebuilds memory from the log.",
-      tabLabel: "Select flow",
-      panels: [
+    "persistence": {
+      "title": "Write and open: three protocols",
+      "description": "A Session has three key paths: the writer gate, the agent_v1 ControlRecord reduction, and opening under an execution profile. Opening is not resume.",
+      "tabLabel": "Choose a flow",
+      "panels": [
         {
-          id: "write",
-          label: "Write",
-          title: "SessionWriter::commit",
-          body: "A normal write starts when TaskHost / TurnService emits EventDrafts. The write order is part of what the result means.",
-          flow: {
-            direction: "TB",
-            nodes: [
-              { id: "caller", label: "TaskHost / TurnService", tone: "neutral" },
-              { id: "writer", label: "SessionWriter", tone: "model" },
-              { id: "gate", label: "writer gate · lease / dedupe", tone: "warn" },
-              { id: "jsonl", label: "JsonlEventStore · append + fsync", tone: "commit" },
-              { id: "project", label: "SQLite projection · EventCache", tone: "model" },
-              { id: "observe", label: "CommitObserver · UI", tone: "neutral" },
+          "id": "write",
+          "label": "Write",
+          "title": "SessionWriter · writer gate",
+          "body": "The default control path replays current logs and validates before appending a whole ControlRecord; visible events (AssistantMessage / ToolResult, …) still enter the same event stream.",
+          "flow": {
+            "direction": "TB",
+            "nodes": [
+              {
+                "id": "caller",
+                "label": "TaskHost / TurnService",
+                "tone": "neutral"
+              },
+              {
+                "id": "writer",
+                "label": "SessionWriter",
+                "tone": "model"
+              },
+              {
+                "id": "gate",
+                "label": "writer gate · lease / dedupe",
+                "tone": "warn"
+              },
+              {
+                "id": "jsonl",
+                "label": "JsonlEventStore · append + fsync",
+                "tone": "commit"
+              },
+              {
+                "id": "project",
+                "label": "SQLite projection · EventCache",
+                "tone": "model"
+              },
+              {
+                "id": "observe",
+                "label": "CommitObserver · UI",
+                "tone": "neutral"
+              }
             ],
-            edges: [
-              { from: "caller", to: "writer", label: "commit(drafts)", kind: "call" },
-              { from: "writer", to: "gate", label: "begin_writer_commit", kind: "call" },
-              { from: "gate", to: "jsonl", label: "known keys checked", kind: "state" },
-              { from: "jsonl", to: "project", label: "events committed", kind: "state" },
-              { from: "project", to: "observe", label: "publish after apply", kind: "call" },
-            ],
+            "edges": [
+              {
+                "from": "caller",
+                "to": "writer",
+                "label": "commit(drafts)",
+                "kind": "call"
+              },
+              {
+                "from": "writer",
+                "to": "gate",
+                "label": "begin_writer_commit",
+                "kind": "call"
+              },
+              {
+                "from": "gate",
+                "to": "jsonl",
+                "label": "known keys checked",
+                "kind": "state"
+              },
+              {
+                "from": "jsonl",
+                "to": "project",
+                "label": "events committed",
+                "kind": "state"
+              },
+              {
+                "from": "project",
+                "to": "observe",
+                "label": "publish after apply",
+                "kind": "call"
+              }
+            ]
           },
-          bullets: [
-            "The writer gate covers lease renewal, JSONL append, and projection write in one hold. An old writer’s next commit is rejected by epoch.",
-            "If JSONL append succeeds but the SQLite projection fails, commit still returns success with `projection_error` and marks health stale. A later commit or open catches up.",
-            "Multiple JSONL records are not one database-style transaction. A torn tail is truncated or recovered before a later write. If SQLite is lost, some metadata can be recovered from the JSONL header.",
+          "bullets": [
+            "The writer gate renews the lease, appends JSONL, and writes projections in one holding period; the next commit from an old writer is rejected by epoch.",
+            "If SQLite projection fails after JSONL succeeded, commit returns `projection_error` and marks health stale; `agent_v1`’s `commit_control` also replays and validates the whole record before appending.",
+            "Multiple JSONL records are not a database transaction; a torn tail is truncated or recovered before the next write. On SQLite loss, part of the metadata can come back from JSONL headers."
           ],
-          evidence: ["writer-commit", "writer-projection", "jsonl-append", "sqlite-schema"],
+          "evidence": [
+            "writer-commit",
+            "writer-projection",
+            "jsonl-append",
+            "sqlite-schema"
+          ]
         },
         {
-          id: "recover",
-          label: "Open & recover",
-          title: "SessionOpener::open",
-          body: "Opening is not resume: it first reaches a consistent state. Whether to continue afterwards is an explicit user decision.",
-          flow: {
-            direction: "TB",
-            nodes: [
-              { id: "runtime", label: "SessionRuntime → SessionOpener", tone: "model" },
-              { id: "state", label: "session meta · writer lease", tone: "warn" },
-              { id: "align", label: "align / repair projection", tone: "neutral" },
-              { id: "load", label: "load all JSONL → replay", tone: "commit" },
-              { id: "norm", label: "plan_normalization", tone: "warn" },
-              { id: "restore", label: "restore + pending + cache", tone: "commit" },
-              { id: "report", label: "RecoveryReport", tone: "neutral" },
+          "id": "control",
+          "label": "Control record",
+          "title": "ControlRecord: the transaction unit of control state",
+          "body": "`agent_v1` does not write several lifecycle events; it submits one `ControlRecord` with a `changes` array. The reducer validates all of it before applying.",
+          "flow": {
+            "direction": "TB",
+            "nodes": [
+              {
+                "id": "snapshot",
+                "label": "OpenedControlWriter · replay_control_events",
+                "tone": "neutral"
+              },
+              {
+                "id": "validate",
+                "label": "validate_state",
+                "tone": "warn"
+              },
+              {
+                "id": "journal",
+                "label": "ControlJournal · command_key idempotency",
+                "tone": "warn"
+              },
+              {
+                "id": "record",
+                "label": "one ControlRecord → JSONL",
+                "tone": "commit"
+              },
+              {
+                "id": "reduce",
+                "label": "apply_control_record",
+                "tone": "model"
+              },
+              {
+                "id": "state",
+                "label": "DomainState · turn / scope / stage / ledger",
+                "tone": "commit"
+              },
+              {
+                "id": "view",
+                "label": "AgentV1TurnView",
+                "tone": "neutral"
+              }
             ],
-            edges: [
-              { from: "runtime", to: "state", label: "open", kind: "call" },
-              { from: "state", to: "align", label: "lease", kind: "call" },
-              { from: "align", to: "load", label: "consistent log", kind: "call" },
-              { from: "load", to: "norm", label: "ReplayState", kind: "state" },
-              { from: "norm", to: "restore", label: "final events", kind: "state" },
-              { from: "restore", to: "report", label: "ready", kind: "return" },
-            ],
+            "edges": [
+              {
+                "from": "snapshot",
+                "to": "validate",
+                "label": "rebuild",
+                "kind": "call"
+              },
+              {
+                "from": "validate",
+                "to": "journal",
+                "label": "invariants ok",
+                "kind": "call"
+              },
+              {
+                "from": "journal",
+                "to": "record",
+                "label": "prepare",
+                "kind": "call"
+              },
+              {
+                "from": "record",
+                "to": "reduce",
+                "label": "one record",
+                "kind": "state"
+              },
+              {
+                "from": "reduce",
+                "to": "state",
+                "label": "all changes or none",
+                "kind": "state"
+              },
+              {
+                "from": "state",
+                "to": "view",
+                "label": "projection",
+                "kind": "return"
+              }
+            ]
           },
-          bullets: [
-            "`plan_normalization` folds leftover Running Turns / Tasks into Interrupted; a Running tool usually becomes OutcomeUnknown with a result record; tools without a lifecycle or result have their own normalization paths.",
-            "`restore` rebuilds in-memory indexes, pending, cache, and workflow state. It sends no requests. Model context is rebuilt on the next think by ContextBuilder.",
-            "After opening, the user may resume / resume_approved_only / reconcile. Paths with unresolved OutcomeUnknown hit a gate first, preventing automatic replay of side effects.",
+          "bullets": [
+            "A `ControlRecord` has transition_id, command_key, cause, turn_id, source_stage_id, context_thread_id, and changes. `TurnRootStarted` / `SpawnCommitted` / `HandoffCommitted` / `WorkflowStarted` / `WorkflowAdvanced` / `TaskResultDelivered` are variants of those changes.",
+            "`commit_control` re-reads the latest log, replays and runs `validate_state`, then appends only that record inside the writer gate; `control_command` is a rebuildable (command_key → transition) idempotency index.",
+            "A retry with the same key and digest returns the old result (Duplicate); the same key with a different payload is Conflict. The reducer never applies half of a changes list."
           ],
-          evidence: ["session-opener", "opener-normalization", "writer-commit"],
+          "evidence": [
+            "control-record",
+            "control-reducer",
+            "control-journal",
+            "control-command"
+          ]
         },
+        {
+          "id": "recover",
+          "label": "Open / profile",
+          "title": "SessionOpener · decide_profile",
+          "body": "Opening first decides the Session execution profile, then chooses one of two paths; only the writable path needs a lease.",
+          "flow": {
+            "direction": "TB",
+            "nodes": [
+              {
+                "id": "runtime",
+                "label": "SessionRuntime::open",
+                "tone": "model"
+              },
+              {
+                "id": "decide",
+                "label": "decide_profile(JSONL header, SQLite)",
+                "tone": "warn"
+              },
+              {
+                "id": "v1",
+                "label": "SessionOpener::open_agent_v1_control",
+                "tone": "commit"
+              },
+              {
+                "id": "legacy",
+                "label": "SessionOpener::open_legacy_read_only",
+                "tone": "neutral"
+              },
+              {
+                "id": "replay",
+                "label": "replay_control_events → validate_state",
+                "tone": "commit"
+              },
+              {
+                "id": "restore",
+                "label": "restore DomainState + wait / budget",
+                "tone": "commit"
+              },
+              {
+                "id": "report",
+                "label": "AgentV1TurnView / Legacy read-only views",
+                "tone": "neutral"
+              }
+            ],
+            "edges": [
+              {
+                "from": "runtime",
+                "to": "decide",
+                "label": "profile",
+                "kind": "call"
+              },
+              {
+                "from": "decide",
+                "to": "v1",
+                "label": "agent_v1 / agent_v1",
+                "kind": "call"
+              },
+              {
+                "from": "decide",
+                "to": "legacy",
+                "label": "legacy (read-only)",
+                "kind": "call"
+              },
+              {
+                "from": "v1",
+                "to": "replay",
+                "label": "control records",
+                "kind": "state"
+              },
+              {
+                "from": "replay",
+                "to": "restore",
+                "label": "invariants",
+                "kind": "state"
+              },
+              {
+                "from": "restore",
+                "to": "report",
+                "label": "read",
+                "kind": "return"
+              }
+            ]
+          },
+          "bullets": [
+            "`decide_profile` compares the JSONL header with SQLite’s execution_profile first: missing in both is legacy; a mismatch, a one-sided agent_v1 claim, or a header-less mix fails closed.",
+            "Legacy goes through `open_legacy_read_only`: no lease, no projection repair, no normalization writes, only a read-only in-memory index; every mutating entrypoint returns NotSupported before writing.",
+            "`agent_v1` goes through `open_agent_v1_control`: replay ControlRecord from JSONL, validate state, then build DomainState. Opening normalizes only; it never auto-resumes or calls the model."
+          ],
+          "evidence": [
+            "profile-decision",
+            "legacy-cutover",
+            "control-reducer",
+            "session-opener"
+          ]
+        }
       ],
-      note: "Known gaps remain in pre-open alignment, persistence, and recovery windows; a successful replay does not make them disappear. The main ones are listed below.",
+      "note": "ControlRecord makes a multi-object transition all-or-nothing; JSONL and SQLite writes are still not transactional, and legacy read-only plus external side effects remain boundaries. The main ones follow."
     },
-    dual: {
-      title: "Two stores, two responsibilities",
-      description: "Separate them with one question: if this data disappears, can the business state still be rebuilt from events?",
-      columns: {
-        jsonl: {
-          title: "JSONL event log",
-          tag: "authoritative",
-          body: "`sessions/<workspace>/<session>/events.jsonl` holds the full event sequence. Sequence is the only sort order.",
+    "dual": {
+      "title": "Two stores, two responsibilities",
+      "description": "One question separates them: if this data is lost, can the business be rebuilt from the event log?",
+      "columns": {
+        "jsonl": {
+          "title": "JSONL event log",
+          "tag": "authoritative",
+          "body": "`sessions/<workspace>/<session>/events.jsonl` holds the full event sequence and ControlRecord. Sequence is the only ordering key."
         },
-        sqlite: {
-          title: "SQLite",
-          tag: "indexes and leases",
-          body: "`sessions.db` (schema v4) stores session metadata, writer leases, dedupe markers, and workspace bindings.",
-        },
+        "sqlite": {
+          "title": "SQLite",
+          "tag": "index and lease",
+          "body": "`sessions.db` (schema v5) holds session metadata, writer lease, dedupe, execution_profile, workspace binding, and the control_command idempotency index."
+        }
       },
-      rows: [
+      "rows": [
         {
-          label: "What it owns",
-          jsonl: "Turn / Task / Tool / Plan / Question ... events",
-          sqlite: "session metadata, writer lease / epoch, dedupe and projection progress",
+          "label": "Owns",
+          "jsonl": "Turn / WorkScope / TaskStage / Tool / Plan ... events and ControlRecord",
+          "sqlite": "session metadata, writer lease / epoch, dedupe, execution_profile, control_command"
         },
         {
-          label: "Authority",
-          jsonl: "source of state; if lost, the history is gone",
-          sqlite: "some indexes can be rebuilt; not authoritative state",
+          "label": "Authority",
+          "jsonl": "authoritative state; losing it loses history",
+          "sqlite": "a rebuildable index; control_command is rebuilt from the log; never authoritative"
         },
         {
-          label: "After loss",
-          jsonl: "historical events cannot be recovered from it",
-          sqlite: "dedupe / progress rebuild from the log; metadata such as archived / deleting may be lost",
+          "label": "After loss",
+          "jsonl": "the historical events themselves cannot be recovered",
+          "sqlite": "dedupe / progress and control_command rebuild from the log; archived / deleting metadata may be lost"
         },
         {
-          label: "Consistency",
-          jsonl: "append + fsync first, then let projection catch up",
-          sqlite: "may lag or rebuild; no transaction with JSONL",
+          "label": "Consistency",
+          "jsonl": "append + fsync first, then let projections catch up",
+          "sqlite": "may lag or be rebuilt; no atomic transaction with JSONL"
         },
         {
-          label: "Owned by",
-          jsonl: "agent-storage::JsonlEventStore",
-          sqlite: "agent-storage::SqliteSessionManager / Projection",
-        },
+          "label": "Who owns it",
+          "jsonl": "agent-storage::JsonlEventStore",
+          "sqlite": "agent-storage::SqliteSessionManager / Projection"
+        }
       ],
-      note: "SQLite schema v4 has no Turn, Task, or Tool state tables. Do not mistake `last_seq` for a second copy of execution state.",
-      evidence: ["jsonl-store", "sqlite-schema", "writer-commit", "readme-persistence"],
+      "note": "SQLite schema v5 has no Turn / TaskStage / WorkScope state tables; execution_profile is Session metadata and control_command is an idempotency query cache. Do not read last_seq as an independent execution-state copy.",
+      "evidence": [
+        "jsonl-store",
+        "sqlite-schema",
+        "control-command",
+        "session-profile",
+        "writer-commit"
+      ]
     },
-    event: {
-      title: "The skeleton of an event",
-      body: "An event is not a chat message. It binds correlation IDs, visibility, a wall clock time, and one or more typed ContentItems.",
-      fields: [
+    "event": {
+      "title": "The skeleton of an event",
+      "body": "An event is not a “chat message”. It binds correlation IDs, visibility, time, and typed ContentItems; in agent_v1 a context_thread_id says which thread’s Viewer may see a record, and a ControlRecord is the atomic payload of control state.",
+      "fields": [
         {
-          name: "event_id · sequence",
-          description: "The event’s own ID and a contiguous per-Session sequence; sequence is the only sort order.",
+          "name": "event_id · sequence",
+          "description": "The event’s own ID and a contiguous per-Session sequence; sequence is the only ordering key."
         },
         {
-          name: "turn_id · execution_id · task_id · parent_task_id · agent_id",
-          description: "Attach the event back to its Turn, attempt, Task tree, and Agent.",
-        },
-        { name: "kind · content[]", description: "Event kind and typed content items; empty events are forbidden." },
-        {
-          name: "occurred_at · visibility",
-          description: "Wall-clock time is display only, not ordering; visibility decides which Tasks can see it.",
+          "name": "turn_id · execution_id · task_id · parent_task_id · agent_id",
+          "description": "Legacy events attach the record to a Turn, attempt, Task tree, and Agent; an agent_v1 ControlRecord uses source_stage_id / source_instance_id and context_thread_id."
         },
         {
-          name: "correlation_id · causation_id",
-          description: "Reserved tracing fields; mostly None in current production construction. Locating work relies on IDs and sequence.",
+          "name": "kind · content[]",
+          "description": "The event kind and typed content items; an empty event cannot be written."
         },
         {
-          name: "dedupe_key (from EventDraft)",
-          description: "Unique within a Session; a repeated submission on recovery hits it and creates no new line.",
+          "name": "occurred_at · visibility",
+          "description": "Wall-clock time is for display, not ordering; agent_v1 scopes Shared to the same thread, Task(t) to the current Task, and keeps Audit / UserOnly out of the model."
         },
+        {
+          "name": "context_thread_id · visibility",
+          "description": "The lane and access level of model-visible agent_v1 content; missing or unclassifiable content fails closed."
+        },
+        {
+          "name": "correlation_id · causation_id",
+          "description": "Reserved trace fields; production constructors mostly leave them None, so locating work relies on the IDs and sequence above."
+        },
+        {
+          "name": "dedupe_key (from EventDraft)",
+          "description": "Unique inside the Session; a repeated submission during recovery hits it and writes no new line."
+        }
       ],
-      note: "Full audit lives in the event stream; log level is not operation audit. `/trace`, `/failures`, and `/recovery` are diagnostic entries over current events / in-memory reports.",
-      evidence: ["event-envelope", "event-kinds"],
+      "note": "Full auditing lives in the event stream; log level is not an operation audit. `/trace`, `/failures`, and `/recovery` are diagnostics over current events / in-memory reports. An agent_v1 Turn no longer writes TurnLifecycle.",
+      "evidence": [
+        "event-envelope",
+        "event-kinds",
+        "control-record"
+      ]
     },
-    vocabulary: {
-      title: "22 event kinds, one ledger",
-      body: "The enum defines the runtime’s vocabulary. Not every kind appears in every Turn; these names are also diagram labels and source anchors.",
-      note: "Source: the `EventKind` enum at baseline 86f314e. ContentItem has more variants than event kinds; tool lifecycle, plans, and verification are expressed through content items.",
-      evidence: ["event-kinds"],
+    "vocabulary": {
+      "title": "23 event kinds, still one ledger",
+      "body": "The enum defines the runtime’s vocabulary. The newest member, `ControlRecord`, is the agent_v1 control envelope: its ContentItem is a ControlRecord and its changes can be TurnRootStarted, SpawnCommitted, HandoffCommitted, WorkflowStarted, WorkflowAdvanced, TaskResultDelivered, and so on.",
+      "note": "Source: the `EventKind` enum at baseline e37e5a5. ContentItem has more variants than event kinds; legacy TurnLifecycle / TaskLifecycle remain readable, but a new agent_v1 Turn does not write them.",
+      "evidence": [
+        "event-kinds"
+      ]
     },
-    limits: {
-      title: "Known recovery boundaries",
-      items: [
+    "limits": {
+      "title": "Known recovery boundaries",
+      "items": [
         {
-          title: "A window between two settles",
-          body: "Orchestrator commits the Task terminal state, then the Turn terminal state. Exiting in between can leave a terminal Task and a non-terminal Turn; current resume paths do not accept a terminal Task.",
+          "title": "Two stores still have no transaction",
+          "body": "A ControlRecord’s changes reduce atomically, but JSONL append and SQLite projection are still two steps; a failed projection can stay stale. External tool side effects are outside that boundary too."
         },
         {
-          title: "Projection and log share no transaction",
-          body: "JSONL succeeds first; SQLite projection can fail and stay stale. Alignment mainly reads last_seq and does not prove byte-for-byte agreement. Crash recovery and multi-line appends are not one atomic batch.",
+          "title": "Legacy is read-only and cannot be mixed",
+          "body": "The new build cannot continue an old Session: no writer lease, no normalization. There is no automatic migration of old Task / TaskBrief; use /new for an agent_v1 Session, and roll back only with the pre-upgrade backup."
         },
         {
-          title: "Attempt is not persisted",
-          body: "The new ExecutionId and attempt_no live in memory; attempt history is incomplete after restart. There is no general auto-resume or durable attempt table.",
+          "title": "Multi-agent still defaults off",
+          "body": "Phase 8 is a technical cutover only: G8 is still unsigned and AC-21 found no reliable benefit, so the writer / multi-agent / budget gates default to false."
         },
         {
-          title: "Side effects are not exactly-once",
-          body: "Recovery does not resend completed requests, but OutcomeUnknown tools must be reconciled by a human. There is no automatic compensation or idempotency-key guarantee for external side effects.",
+          "title": "The writer gate has a platform requirement",
+          "body": "Bash under the writer gate needs a cgroup v2 process domain and fails closed without one; the OS write sandbox also only restricts writes, leaving reads, network, and total resources unisolated."
         },
+        {
+          "title": "OutcomeUnknown / quarantine still need a human",
+          "body": "Cancellation, expiry, or unknown cleanup can leave OutcomeUnknown or durable quarantine; nothing retries or clears it automatically."
+        }
       ],
-      evidence: ["writer-projection", "session-opener", "opener-normalization", "writer-commit"],
-    },
+      "evidence": [
+        "control-reducer",
+        "phase8-gate",
+        "ac21-record",
+        "profile-decision",
+        "process-domain",
+        "workspace-quarantine"
+      ]
+    }
   },
   boundaries: {
-    header: {
-      index: "06",
-      kicker: "PERMISSION ≠ ISOLATION / 工具与边界",
-      title: "Allowed to run is not the same as isolated",
-      lede: "Approval answers “may this execute?” The sandbox answers “what can execute touch?” They are separate mechanisms. Treating them as one safety guarantee is the misreading this chapter prevents.",
+    "header": {
+      "index": "06",
+      "kicker": "PERMISSION ≠ ISOLATION / 工具与边界",
+      "title": "Being allowed is not being isolated",
+      "lede": "The profile and gates decide what this Turn can do, policy decides who can call, approval decides this one call, and the execution layer limits what it can touch. These are separate mechanisms; treating them as one safety guarantee is the misread this chapter avoids."
     },
-    gates: {
-      title: "Four gates, four different jobs",
-      description: "The first two determine context and capability, the third decides whether a call needs consent, and only the fourth limits the execution itself.",
-      items: [
+    "gates": {
+      "title": "Five gates, five jobs",
+      "description": "The first two decide the Turn’s capability and context, the third decides whether one call needs a human, and the last limits execution itself.",
+      "items": [
         {
-          number: "01",
-          title: "Workspace Trust",
-          body: "At startup a trust record is matched by exact canonical workspace; without trust, no Session is opened. Interactive starts ask; non-interactive runs need an explicit flag.",
-          limit: "Not per-call authorization. It does not stop workspace code from reading outside files or using the network. When AppHome is inside the workspace, trust is session-only.",
-          evidence: ["trust-store"],
+          "number": "01",
+          "title": "Workspace Trust",
+          "body": "At startup, trust is matched exactly by canonical workspace; untrusted means no Session opens. Interactive mode asks; non-interactive needs an explicit flag.",
+          "limit": "Not per-call authorization; it does not stop workspace code from reading external files or using the network. When AppHome is inside the workspace, trust is process-local only.",
+          "evidence": [
+            "trust-store"
+          ]
         },
         {
-          number: "02",
-          title: "Agent capability",
-          body: "`AgentDefinition` supplies the tool allowlist, budgets, handoff targets, and confirmation policy. Effective tools intersect by Task kind and parent chain.",
-          limit: "Not a separate OS permission domain; no per-agent file, network, or credential space.",
-          evidence: ["agent-registry", "effective-tools"],
+          "number": "02",
+          "title": "Session profile and gates",
+          "body": "A new Session’s execution_profile is `agent_v1` and fixed at creation. `agent_v1_writer_gate`, `agent_v1_multi_agent_gate`, and `agent_v1_budget_gate` all default to false: before freezing TaskPolicy they strip writer and collaboration tools.",
+          "limit": "A gate is not per-call authorization; with all three gates off by default, a new agent_v1 Session keeps Read / web_search only.",
+          "evidence": [
+            "session-profile",
+            "agent-gates",
+            "writer-gate-filter"
+          ]
         },
         {
-          number: "03",
-          title: "Call approval",
-          body: "`ToolCatalog::decide_call`, approval policy, and the durable tool state machine. Production uses Confined; every valid Bash call is Ask and is never auto-allowed by AST inference.",
-          limit: "Does not grant extra permissions and is not a sandbox; approvals currently have no expiry.",
-          evidence: ["approval-confined", "bash-confirm"],
+          "number": "03",
+          "title": "Agent capability and frozen policy",
+          "body": "`AgentDefinition` instructions / tools / collaboration upper bounds freeze into InstancePolicy first; `effective_policy` then intersects with the parent TaskPolicy and TurnGate. The full TaskPolicy is persisted on the TaskStage and is never recomputed on resume.",
+          "limit": "Not an OS permission domain; no per-agent file, network, or credential space. `AgentDefinition.model` is still not consumed.",
+          "evidence": [
+            "effective-policy",
+            "turn-gate",
+            "agent-registry"
+          ]
         },
         {
-          number: "04",
-          title: "Execution isolation",
-          body: "Read / Write path fences; Bash cwd boundary, environment allowlist, timeouts, output caps, process-group cleanup; and Seatbelt / Landlock write restrictions when available.",
-          limit: "The OS sandbox restricts writes only and depends on the platform backend; read and network are not isolated. Without a backend Bash falls back to a plain shell.",
-          evidence: ["sandbox", "command-exec"],
+          "number": "04",
+          "title": "Call approval",
+          "body": "`ToolCatalog::decide_call`, the approval policy, and the durable tool state machine. Production defaults to `Approval::confined()`; every valid Bash call asks, never auto-approved from an AST. `ask_all_approvals` switches every side-effect tool to asking.",
+          "limit": "Does not grant extra authority and is not a sandbox; approval has no expiry time today.",
+          "evidence": [
+            "approval-confined",
+            "bash-confirm",
+            "agent-v1-wait"
+          ]
         },
+        {
+          "number": "05",
+          "title": "Execution isolation",
+          "body": "Read / Write path fences, Bash working-directory boundary, environment allowlist, timeouts, output limits, process-group cleanup, plus Seatbelt / Landlock write restrictions where available. Under the writer gate, Bash also uses a cgroup v2 process domain and QuiescenceConfirmed.",
+          "limit": "The OS sandbox restricts writes only and depends on a backend; reads and network are not isolated. Writer-gated Bash fails closed without cgroup v2.",
+          "evidence": [
+            "sandbox",
+            "command-exec",
+            "process-domain"
+          ]
+        }
+      ]
+    },
+    "tools": {
+      "title": "Only four catalog tools",
+      "description": "They enter ToolCatalog with approval decisions and ToolExecution lifecycles. Visibility still depends on TaskPolicy; with all three gates off by default, a new agent_v1 Session keeps Read and web_search only.",
+      "constraintsLabel": "Key constraints",
+      "items": [
+        {
+          "name": "Read",
+          "tag": "Pure · auto",
+          "body": "Reads bounded content from the workspace and scratch; path fences stop traversal or symlink escape.",
+          "constraints": [
+            "FD path fence",
+            "max 64 KiB result",
+            "no shell"
+          ],
+          "evidence": [
+            "tool-catalog",
+            "read-limit",
+            "sandbox"
+          ]
+        },
+        {
+          "name": "Write",
+          "tag": "NonIdempotent · needs writer gate",
+          "body": "Auto inside a writable workspace root; rejected outside. It requires agent_v1_writer_gate and a frozen TaskPolicy that includes Write; a new default Session has neither.",
+          "constraints": [
+            "auto inside workspace under Confined",
+            "deny outside workspace",
+            "truncating write, not atomic replace",
+            "needs agent_v1_writer_gate"
+          ],
+          "evidence": [
+            "approval-confined",
+            "sandbox",
+            "tool-catalog"
+          ]
+        },
+        {
+          "name": "Bash",
+          "tag": "NonIdempotent · always asks",
+          "body": "It enters policy only with the writer gate on. Regardless of command name, arguments, or context, every valid Bash call goes through Ask and needs a cgroup v2 domain to run.",
+          "constraints": [
+            "cwd checkpoint",
+            "env_clear + allowlist",
+            "own process group / timeout / output cap",
+            "platform write sandbox where available",
+            "writer gate needs cgroup v2 domain"
+          ],
+          "evidence": [
+            "bash-confirm",
+            "command-exec",
+            "sandbox"
+          ]
+        },
+        {
+          "name": "web_search",
+          "tag": "Idempotent · auto",
+          "body": "Uses the configured official DeepSeek search credential directly against the search endpoint; no OS sandbox. It has its own result cap and error handling.",
+          "constraints": [
+            "only an explicit DeepSeek credential",
+            "8 MiB response hard cap",
+            "no fallback to OPENAI_API_KEY"
+          ],
+          "evidence": [
+            "tool-catalog"
+          ]
+        }
+      ]
+    },
+    "control": {
+      "title": "Control plane is not a catalog tool",
+      "body": "The model can see these tools too, but they either commit domain events or return a TaskOutcome to StepExecutor. They create no ToolInvoker / ToolExecution record. v1.1 adds spawn_agent and run_workflow and puts them in TaskPolicy as well.",
+      "groups": [
+        {
+          "label": "agent_v1 collaboration",
+          "names": [
+            "spawn_agent",
+            "transfer_to_agent",
+            "run_workflow"
+          ]
+        },
+        {
+          "label": "legacy collaboration (read-only)",
+          "names": [
+            "delegate_task",
+            "fork_tasks"
+          ]
+        },
+        {
+          "label": "plan and verification",
+          "names": [
+            "todo_write",
+            "update_plan_progress",
+            "record_verification",
+            "final_answer"
+          ]
+        },
+        {
+          "label": "questions",
+          "names": [
+            "ask_user_question"
+          ]
+        }
       ],
+      "note": "Control-plane visibility depends on Task kind, mode, tool set, and capability. With multi_agent_gate off, agent_v1 strips the collaboration tools; legacy fork / delegate have no new write path.",
+      "evidence": [
+        "control-plane",
+        "agent-gates",
+        "effective-policy"
+      ]
     },
-    tools: {
-      title: "There are only four catalog tools",
-      description: "They enter ToolCatalog and have approval decisions plus a ToolExecution lifecycle. Control-plane tools use a separate contract.",
-      constraintsLabel: "Key constraints",
-      items: [
-        {
-          name: "Read",
-          tag: "Pure · auto",
-          body: "Reads files inside the workspace and scratch and returns bounded content. Path fences block traversal and symlink escapes.",
-          constraints: ["FD path fence", "at most 64 KiB result", "no shell"],
-          evidence: ["tool-catalog", "read-limit", "sandbox"],
-        },
-        {
-          name: "Write",
-          tag: "NonIdempotent · path fence",
-          body: "Auto inside writable workspace roots; outside roots is denied by the path fence. The parent directory must already exist.",
-          constraints: ["workspace auto under Confined", "outside workspace denied", "truncating write, not atomic replace"],
-          evidence: ["approval-confined", "sandbox", "tool-catalog"],
-        },
-        {
-          name: "Bash",
-          tag: "NonIdempotent · always human approval",
-          body: "Regardless of command name, arguments, or context, every valid Bash call goes to Ask. Approval may allow the command, but isolation remains a separate layer.",
-          constraints: ["cwd checkpoint", "env_clear + allowlist", "process group / timeout / output cap", "platform write sandbox only when available"],
-          evidence: ["bash-confirm", "command-exec", "sandbox"],
-        },
-        {
-          name: "web_search",
-          tag: "Idempotent · auto",
-          body: "Uses the configured official DeepSeek search credential directly against the search endpoint, outside the OS sandbox, with its own output cap and error handling.",
-          constraints: ["only an explicitly configured DeepSeek credential", "hard 8 MiB response cap", "no fallback to OPENAI_API_KEY"],
-          evidence: ["tool-catalog"],
-        },
+    "approval": {
+      "title": "Approval is driven by events",
+      "description": "This is `agent-state`’s legal Tool transition table. The graph merges return paths; full states and edges live in the same table.",
+      "notes": [
+        "AwaitingApproval is durable state. A batch decision covers every call in the batch; rejection writes Rejected for all of them. agent_v1 also moves its TaskStage to Waiting(Approval) through a ControlRecord.",
+        "After Approved, a claim turns it into Running before Succeeded / Failed; cancellation takes Cancelled or Superseded.",
+        "OutcomeUnknown is not terminal; only a human reconcile moves it to Succeeded or Failed, and resume never re-executes it automatically.",
+        "`modified_arguments` is still available in the production API; the agent_v1 entrypoint has no check that blocks it, and an approval binds the decided argument snapshot."
       ],
+      "boundary": "Approval is a control-flow constraint. When a cancellation during execution or a failed cleanup leaves a state beyond success / failure, it needs a human; under the agent_v1 writer gate it can also enter quarantine.",
+      "evidence": [
+        "tool-status",
+        "tool-transitions",
+        "control-plane",
+        "agent-v1-wait"
+      ]
     },
-    control: {
-      title: "Control plane is not a catalog tool",
-      body: "The model can see these tools too, but they either commit domain events directly or return a TaskOutcome from StepExecutor. They create no ToolInvoker / ToolExecution record.",
-      groups: [
-        { label: "Collaboration", names: ["transfer_to_agent", "delegate_task", "fork_tasks"] },
-        {
-          label: "Plan and verification",
-          names: ["todo_write", "update_plan_progress", "record_verification", "final_answer"],
-        },
-        { label: "Questions", names: ["ask_user_question"] },
-      ],
-      note: "Visibility depends on Task kind, mode, tool set, and capability. A Branch, for example, forbids fork / delegate / transfer / ask. The default assistant sees fork_tasks but not delegate_task.",
-      evidence: ["control-plane", "effective-tools"],
+    "nonGuarantees": {
+      "title": "Guarantees the current code does not claim",
+      "body": "These are not a to-do list; they are the boundaries you must keep when reading the code today.",
+      "items": [
+        "A default agent_v1 Session has read-only tools only; writing requires explicitly enabling the writer gate.",
+        "Bash read, network, and full resource isolation does not exist; OS write sandbox applies only where a backend is available.",
+        "Writer-gated Bash works only with a cgroup v2 process domain; without a backend it fails closed and never falls back to a legacy shell.",
+        "Approval has no expiry and no dynamic privilege escalation; Escalation is only a reserved DTO today.",
+        "There is no independent permission domain per Agent and no per-Agent model routing.",
+        "External side effects have no exactly-once or automatic compensation; reconcile is a human operation, and there is no Task-level automatic retry.",
+        "Workspace Trust is a startup gate; revocation usually affects only later launches, not an already running tool."
+      ]
     },
-    approval: {
-      title: "The approval state machine is driven by events",
-      description: "This is the legal Tool transition table in `agent-state`. The diagram compresses obvious return paths; the complete states and edges live in one table.",
-      notes: [
-        "AwaitingApproval is durable. A whole-batch decision covers every call in the batch; rejection writes Rejected for the batch.",
-        "After Approved, a call must be claimed into Running before Succeeded / Failed. Cancellation goes through Cancelled or Superseded.",
-        "OutcomeUnknown is not terminal. Only human reconcile can move it to Succeeded or Failed; resume will not execute it again automatically.",
-      ],
-      boundary: "Approval is a control-flow constraint. A cancellation mid-run or a failed process cleanup produces a branch that requires a human, not just success/failure.",
-      evidence: ["tool-status", "tool-transitions", "control-plane"],
-    },
-    nonGuarantees: {
-      title: "What the code does not claim to guarantee",
-      body: "These are not a to-do list. They are boundaries you must keep while reading the code today.",
-      items: [
-        "Bash has no read, network, or full resource isolation; the OS write sandbox applies only when a backend is available.",
-        "A clean exit does not mean every descendant process was cleaned up; setsid descendants, hardlinks, and resource caps are outside the current guarantee.",
-        "Approval has no expiry and no dynamic escalation flow; Escalation is currently a DTO reservation.",
-        "There is no per-Agent permission domain and no per-Agent model routing.",
-        "External side effects have no exactly-once or automatic compensation; reconcile is a human semantic.",
-        "Workspace Trust is a startup gate. Revocation usually affects sessions started later and does not immediately stop running tools.",
-      ],
-    },
-    policy: {
-      title: "One fact about production assembly",
-      body: "`App::build_runner` installs one global `SandboxMode::WorkspaceWrite`, `Approval::confined()`, CommandPolicy, ToolCatalog, and Runner. There is no per-agent OS sandbox, network ACL, or permission domain. The library’s `Approval::default()` differs from the Confined profile used in production.",
-      evidence: ["approval-confined", "sandbox", "trust-store"],
-    },
+    "policy": {
+      "title": "One production-assembly fact",
+      "body": "`App::build_runner` installs one global `SandboxMode::WorkspaceWrite` and ToolCatalog: `Approval::confined()` by default, `Approval::ask_all()` only when `ask_all_approvals` is on. The three agent_v1 gates default to false; there is no per-agent OS sandbox, network ACL, or permission domain.",
+      "evidence": [
+        "approval-confined",
+        "sandbox",
+        "trust-store",
+        "agent-gates"
+      ]
+    }
   },
   models: {
     header: {
@@ -1273,7 +1901,7 @@ const en: SiteCopy = {
       flow: {
         direction: "TB",
         nodes: [
-          { id: "events", label: "event stream · visible to this Task", tone: "neutral" },
+          { id: "events", label: "event stream · thread / Task visibility", tone: "neutral" },
           { id: "select", label: "ContextBuilder::build", tone: "model" },
           { id: "budget", label: "token estimate · input budget", tone: "warn" },
           { id: "summary", label: "high-water → SummaryService", tone: "warn" },
@@ -1292,21 +1920,22 @@ const en: SiteCopy = {
         ],
       },
       bullets: [
-        "Input includes events visible to this Task, recent summaries, the handoff brief, the goal, and failure anchors. `Visibility` controls whether other Tasks’ events are visible.",
+        "Input includes events visible in this thread, summary checkpoints, the WorkContract goal / constraints, and failure anchors. In agent_v1, `Shared` means the same thread only, `Task(t)` means the current Task, and `Audit` / `UserOnly` never enter the model.",
         "Context is estimated with cl100k_base plus a safety margin. Hard input budget comes from `context_window - reserved_output - safety_margin`. Tool results are also truncated by token budget.",
-        "A high-water mark triggers summarization, which writes a Summary event with `covered_seq` and a system checkpoint. Summary text is marked as untrusted historical context; summary `max_tokens=2048`, non-streaming, no tools.",
+        "A high-water mark triggers summarization, which writes a Summary event with `covered_seq` and a system checkpoint. agent_v1 summaries are scoped to a Thread / Task and cannot launder Task(t) private content into a Thread summary; summary `max_tokens=2048`, non-streaming, no tools.",
       ],
-      evidence: ["context-builder", "context-budget", "summary-service"],
+      evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1", "context-materialized"],
     },
     budget: {
       title: "Defaults only describe a starting point",
       items: [
         { value: "65,536", label: "summary_threshold_tokens", note: "a high-water mark, not the hard input budget" },
-        { value: "500,000", label: "max_tokens_per_turn", note: "per-Task prompt + completion budget; the name is historical" },
-        { value: "48", label: "max_steps", note: "root assistant built from agent.* config; specialized roles use their own definitions" },
-        { value: "40 / 3", label: "tool calls / repeated calls", note: "counted again per Task; not shared across the Turn" },
+        { value: "500,000", label: "max_tokens_per_turn", note: "the agent_v1 root scope token cap; only the budget gate reserves / settles it" },
+        { value: "48", label: "max_steps", note: "AgentConfig max_steps; once in TaskPolicy it is the per-stage step guard" },
+        { value: "40 / 3", label: "tool calls / repeated calls", note: "legacy per-Task counts; agent_v1 stage limits live in TaskPolicy / BudgetLedger" },
+        { value: "off", label: "budget gate default", note: "no ReserveUsage / SettleUsage by default" },
       ],
-      evidence: ["config-defaults"],
+      evidence: ["config-defaults", "budget-ledger", "agent-gates"],
     },
     providers: {
       title: "Two adapters, one neutral port",
@@ -1347,22 +1976,26 @@ const en: SiteCopy = {
       evidence: ["llm-retry", "llm-retryable", "llm-stream"],
     },
     usage: {
-      title: "Two usage numbers that must not be added together",
+      title: "Usage and the budget ledger are not one number",
       items: [
         {
           title: "Turn / Session usage",
-          body: "Aggregates Usage events: main calls, Handoff, Delegation, Workflow nodes, and summaries. Counts are recorded by source; a failed request has no successful reply and therefore no Usage.",
+          body: "Aggregates Usage events: main calls, Handoff, Spawn, Workflow nodes, and summaries. Counts are recorded by source; a failed request has no successful reply and therefore no Usage.",
         },
         {
           title: "Context usage",
           body: "Takes reported prompt + completion from only the last Main call. It is current context occupancy, not total session consumption. No usage is shown as Unknown, not zero.",
         },
         {
+          title: "Budget ledger",
+          body: "With `agent_v1_budget_gate` on, a call first writes a ReserveUsage reservation (one ControlRecord) and then SettleUsage on reply; unreported usage charges the whole reservation as spent, and an over-report records overspent and terminates the scope.",
+        },
+        {
           title: "Known gaps",
           body: "If a later summary chunk fails, earlier successful chunk usage may not be returned; usage carries no model/provider, request id, retry count, or monetary cost.",
         },
       ],
-      evidence: ["usage-view", "usage-source"],
+      evidence: ["usage-view", "usage-source", "budget-ledger"],
     },
   },
   evidence: {
@@ -1414,22 +2047,22 @@ const en: SiteCopy = {
         {
           label: "Unit / state machine",
           title: "Values, transitions, protocols",
-          body: "Inline tests cover transition matrices, claim, writer/cache, replay/normalize, context builder, SSE, approval, and more.",
+          body: "Inline tests cover transition matrices, claim, writer/cache, replay/normalize, context builder, SSE, approval, plus the agent_v1 control reducer / journal, budget ledger, and policy intersection.",
         },
         {
           label: "Integration / interface",
           title: "Real CLI and loopback",
-          body: "agent-cli tests exercise real agentcc, loopback mock LLM, trust, protocol/model, signals, PTY, onboarding, cancellation, and approval.",
+          body: "agent-cli tests exercise real agentcc, loopback mock LLM, trust, protocol/model, signals, PTY, onboarding, cancellation, approval, the agent_v1 profile, and read-only rejection.",
         },
         {
           label: "Properties / invariants",
           title: "proptest",
-          body: "Arbitrary SSE chunking, scheduler choice and budget, replay order and normalization idempotence, JSONL append/sequence/dedupe, SQLite projection ordering and dedupe.",
+          body: "Arbitrary SSE chunking, scheduler choice and budget, replay order and normalization idempotence, JSONL append/sequence/dedupe, SQLite projection ordering and dedupe, plus agent_v1 control replay / budget invariants and workflow advance.",
         },
         {
           label: "Real system boundaries",
           title: "Subprocesses and OS",
-          body: "fault_runner injects open/append/projection/lease faults; PTY interaction; real shell process groups and Landlock / Seatbelt probes.",
+          body: "fault_runner injects open/append/projection/lease faults; PTY interaction; real shell process groups, Landlock / Seatbelt probes, and Linux cgroup v2 writer admission.",
         },
         {
           label: "Bounded models",
@@ -1457,88 +2090,105 @@ const en: SiteCopy = {
       evidence: ["ci-workflow"],
     },
     limits: {
-      title: "Known limits not to leave out of the demo",
-      description: "These are confirmed implementation boundaries and residual issues, not disclaimers added out of modesty.",
-      items: [
+      "title": "Known limits you should not omit in a demo",
+      "description": "These are confirmed implementation boundaries and residual issues, not site disclaimers written to sound humble.",
+      "items": [
         {
-          title: "Automatic recovery does not exist",
-          body: "Opening rebuilds state only; there is no Task / Agent automatic retry attempt or auto-resume. Several crash windows still need human judgment or remain explicit gaps.",
+          "title": "The default is not a writable Agent",
+          "body": "New Sessions default to agent_v1 and the writer / multi-agent / budget gates default to false, leaving Read / web_search only. Writing first needs the writer gate; AC-21 recommends keeping the multi-agent gate off, and G8 is still unsigned."
         },
         {
-          title: "The sandbox is partial",
-          body: "The OS write sandbox applies only when a backend is available. Read, network, and full resource isolation are outside the guarantee; without a backend Bash falls back to a plain shell.",
+          "title": "The sandbox is partial",
+          "body": "Writer-gated Bash needs a cgroup v2 process domain and fails closed without one instead of falling back to an old shell; the OS write sandbox only restricts writes and depends on a backend. Reads and network are not isolated."
         },
         {
-          title: "Workflow / Branch asymmetries",
-          body: "A single Branch does not use multi-Branch MergePolicy / default deadline; WorkflowNode uses the target Agent’s full tool set. These are not symmetric rules of one engine.",
+          "title": "Automatic recovery does not exist",
+          "body": "Opening replays control records and rebuilds state; there is no Task-level retry attempt, auto-resume, or automatic rollback."
         },
         {
-          title: "Usage / compaction gaps",
-          body: "Failed model calls produce no successful usage; if a later summary chunk fails, earlier chunk usage may be lost; at a hard overflow the default trims old Turns. Do not say “it always summarizes first”.",
+          "title": "Legacy is read-only and cannot be mixed",
+          "body": "An old Session does not keep running in the new build, and there is no automatic TaskBrief → WorkContract migration. Rolling back to an old binary needs the pre-upgrade backup."
         },
         {
-          title: "Default Delegation is unreachable",
-          body: "The runtime implements parent-child Tasks and result collection, but the default assistant tool list lacks delegate_task. A custom definition / Registry is required.",
+          "title": "Usage / compaction have gaps",
+          "body": "A failed model call has no successful usage; a later summary chunk failure may lose earlier chunks’ usage; on hard overflow, old Turns are trimmed by default, so do not say “always summarize first”."
         },
         {
-          title: "Test contracts are incomplete",
-          body: "No shared conformance suite across trait implementations; event_format is an enum/tag fingerprint. Plenty of tests still do not cover every recovery window, platform, or real provider.",
-        },
+          "title": "The test contract is incomplete",
+          "body": "No cross-implementation shared trait conformance suite; event_format is an enum/tag fingerprint; many tests do not mean every recovery window, platform, and real Provider is covered."
+        }
       ],
-      evidence: ["review-report", "opener-normalization", "scheduler-limits", "config-defaults"],
+      "evidence": [
+        "phase8-gate",
+        "ac21-record",
+        "profile-decision",
+        "process-domain",
+        "writer-projection"
+      ]
     },
     reserved: {
-      title: "Reserved is not implemented",
-      description: "These fields/modules do not enter the core call path today. When you read their names, treat them as future interfaces, not current functionality.",
-      items: [
+      "title": "Reserved design is not implemented functionality",
+      "description": "These fields / modules and future designs are not in the core call path today. Read the names as future interfaces, not current features.",
+      "items": [
         {
-          name: "AgentDefinition.model",
-          body: "Displayed in /agent and similar views, but the execution path reads the global LlmTransportHandle; there is no per-Agent model routing.",
+          "name": "AgentDefinition.model",
+          "body": "Shown by /agent and nearby surfaces, but execution reads the global LlmTransportHandle; there is no per-Agent model routing."
         },
         {
-          name: "TaskBrief.constraints / context_refs",
-          body: "Created, persisted, and restored; no model or authorization path consuming them was found.",
+          "name": "Future read-only concurrency",
+          "body": "The design lists bounded read-only concurrency, per-instance budget, and cross-Turn identity as Future Work / product decisions; today there is one Running TaskStage and the WorkScope ledger, with no switch."
         },
         {
-          name: "AttemptReason::Retry / CrashRecovery",
-          body: "The types exist without a production call path; ExecutionAttempt is not persisted and attempt_no increments only in memory.",
+          "name": "AttemptReason::Retry / CrashRecovery",
+          "body": "The types exist with no production caller; ExecutionAttempt is not persisted and attempt_no increments only in memory."
         },
         {
-          name: "idempotency_key / Escalation",
-          body: "Protocol or DTO fields remain; current production construction is mostly None. No exactly-once external side effects or dynamic escalation flow.",
+          "name": "idempotency_key / Escalation",
+          "body": "Protocol or DTO fields remain; production constructors mostly pass None, and there is no exactly-once external side effect or dynamic privilege escalation."
         },
         {
-          name: "search / embeddings",
-          body: "Dormant public modules in agent-app; not in the core call path and no RAG / embedding retrieval participates in context.",
-        },
-        {
-          name: "agent-sandbox-v2",
-          body: "A separate crate excluded from the current workspace and production assembly. The security chapter describes the existing Sandbox path.",
-        },
-      ],
+          "name": "agent-sandbox-v2",
+          "body": "An independent crate excluded from the current workspace and not in the production assembly; this page’s security chapter describes the existing Sandbox path."
+        }
+      ]
     },
     sources: {
-      title: "Reference files in the repository",
-      description:
-        "The source repository is private, so this page does not link to it. The filenames below help with local lookup; judgments still rest on the pinned baseline source, and not every number in an older audit is current HEAD fact.",
-      items: [
+      "title": "Reference files in the repository",
+      "description": "The source repository is private, so this page gives no external links. These names help locate files locally; judgments still follow the pinned source, not every number in older audits.",
+      "items": [
         {
-          label: "README",
-          body: "Build, configuration, plan gate, persistence, and security contracts.",
+          "label": "README",
+          "body": "Build, configuration, plan gate, persistence, and security contracts."
         },
         {
-          label: "Current Architecture",
-          body: "Logical and physical architecture, dependencies, flow sequences, and known limits (mind its audit date).",
+          "label": "Current Architecture",
+          "body": "Logical and physical architecture, dependencies, flow sequences, and known limits (note its older audit date)."
         },
         {
-          label: "Review & Refactor · 2026-12-22",
-          body: "The latest review round, its fixes, and residual issues.",
+          "label": "Multi-Agent design v1.1",
+          "body": "Target design for AgentInstance / WorkScope / TaskStage and ControlRecord; implementation details follow ADR 0002–0007 and source."
         },
         {
-          label: "Source at 86f314e",
-          body: "Full Rust code and tests at a pinned commit.",
+          "label": "Phase 8 gate report · 2026-12-27",
+          "body": "Cutover scope, G8 still PENDING, AC-21 results and the recommendation to keep the gate off."
         },
-      ],
+        {
+          "label": "AC-21 record · 2026-12-27",
+          "body": "8 tasks × 3 repeats single / multi comparison; no reliable benefit, recommending multi_agent_gate stays off."
+        },
+        {
+          "label": "Phase 8 cutover guide",
+          "body": "Legacy read-only, migration backup, and rollback flow."
+        },
+        {
+          "label": "Review & Refactor · 2026-12-22",
+          "body": "An earlier round of review, fixes, and residual issues."
+        },
+        {
+          "label": "Source at e37e5a5",
+          "body": "The full Rust code and tests at the pinned commit."
+        }
+      ]
     },
   },
   run: {
@@ -1546,7 +2196,7 @@ const en: SiteCopy = {
       index: "09",
       kicker: "READ IT, RUN IT / 运行",
       title: "Run it once, then read it again",
-      lede: "The entry to this runtime is a local CLI, not a service. After installing, finish provider configuration and workspace trust interactively, then start with a short submission.",
+      lede: "The entry to this runtime is a local CLI, not a service. After installing, finish provider configuration and workspace trust interactively, then start with a short submission. New Sessions default to agent_v1; legacy is read-only.",
     },
     steps: [
       {
@@ -1577,7 +2227,13 @@ const en: SiteCopy = {
         number: "04",
         title: "Interrupt and repair when needed",
         body: "`Esc` / `Ctrl+C` / `/cancel` can request cancellation of the current Turn. After a restart, opening recovers state first; if you see `OutcomeUnknown`, `/reconcile` before an explicit resume.",
-        note: "The default assistant has no `delegate_task`; Fork is the default branching route. Studying Delegation requires a custom AgentDefinition / Registry.",
+        note: "All three gates default to false: a default agent_v1 Session keeps Read / web_search only. Writing needs the writer gate; collaboration needs the multi-agent gate. Legacy Fork / Delegation are read-only logs.",
+      },
+      {
+        number: "05",
+        title: "New Sessions default to agent_v1; gates start off",
+        body: "`/new` creates an agent_v1 Session; legacy Sessions open read-only. To enable write tools, set `agent_v1_writer_gate: true` in the `agent` section of the config JSON; add `agent_v1_multi_agent_gate: true` for collaboration and `agent_v1_budget_gate: true` for ledger reservations.",
+        note: "All three gates default to false, and AC-21 recommends keeping the multi-agent gate off; writer-gated Bash also needs a Linux cgroup v2 process domain.",
       },
     ],
     commands: {
@@ -1594,7 +2250,7 @@ const en: SiteCopy = {
     },
     notes: [
       "The source repository is private; the commands below assume you already have access. This page is a source reading, not an installation guarantee or security audit. Provider credentials and trust decisions are the user’s responsibility.",
-      "There is no reproducible performance benchmark here. `bench/results` contains only a placeholder; this site presents static structure and boundaries, not throughput or latency rankings.",
+      "The repo has AC-21 8-task × 3-repeat comparison results (`bench/results/ac21-*`), but only for those tasks and deepseek-flash; it is not a general throughput benchmark, and this site does not turn latency or token changes into quality claims.",
     ],
     links: {
       title: "Reference files in the repository",
@@ -1607,6 +2263,10 @@ const en: SiteCopy = {
         {
           label: "Architecture doc",
           body: "A fuller audit with an earlier audit date.",
+        },
+        {
+          label: "Phase 8 gate report",
+          body: "G8 still unsigned, AC-21 conclusions, and the three gate defaults.",
         },
         {
           label: "MIT License",
