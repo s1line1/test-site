@@ -1,10 +1,10 @@
 {
   "source": {
     "repository": "https://github.com/s1line1/agent-claude-code-rust",
-    "commit": "86f314ee4ec8ad54b4d3793a20a2e2e3427c051a",
-    "shortCommit": "86f314e",
-    "commitDate": "2026-12-22T21:35:39+08:00",
-    "scannedAt": "2026-12-25",
+    "commit": "e37e5a51f4360080b6133747edec0be7ae5f2d0a",
+    "shortCommit": "e37e5a5",
+    "commitDate": "2026-12-27T15:18:30+08:00",
+    "scannedAt": "2026-12-27",
     "license": "MIT",
     "workspaceVersion": "0.1.0"
   },
@@ -12,76 +12,76 @@
     "productionCrates": 9,
     "testCrates": 1,
     "workspaceMembers": 10,
-    "rustFiles": 219,
-    "rustLines": 103164,
-    "testAnnotations": 1295,
+    "rustFiles": 228,
+    "rustLines": 134996,
+    "testAnnotations": 1493,
     "tlaModels": 6,
     "ciJobs": 6,
-    "eventKinds": 22,
+    "eventKinds": 23,
     "regularTools": 4,
-    "controlPlaneTools": 8,
+    "controlPlaneTools": 10,
     "excludedCrate": "agent-sandbox-v2"
   },
   "crates": [
     {
       "name": "agent-app",
-      "files": 25,
-      "lines": 19805,
-      "tests": 283
+      "files": 19,
+      "lines": 30437,
+      "tests": 342
     },
     {
       "name": "agent-cli",
       "files": 43,
-      "lines": 22137,
+      "lines": 22267,
       "tests": 300
     },
     {
       "name": "agent-contracts",
-      "files": 30,
-      "lines": 5614,
-      "tests": 57
+      "files": 33,
+      "lines": 8973,
+      "tests": 83
     },
     {
       "name": "agent-llm",
       "files": 9,
-      "lines": 6019,
+      "lines": 6018,
       "tests": 122
     },
     {
       "name": "agent-platform",
       "files": 17,
-      "lines": 4923,
-      "tests": 78
+      "lines": 4952,
+      "tests": 79
     },
     {
       "name": "agent-runtime",
-      "files": 25,
-      "lines": 16201,
-      "tests": 115
+      "files": 27,
+      "lines": 20088,
+      "tests": 139
     },
     {
       "name": "agent-state",
-      "files": 31,
-      "lines": 15604,
-      "tests": 163
+      "files": 37,
+      "lines": 26645,
+      "tests": 226
     },
     {
       "name": "agent-storage",
-      "files": 10,
-      "lines": 5198,
-      "tests": 78
+      "files": 11,
+      "lines": 5974,
+      "tests": 86
     },
     {
       "name": "agent-testkit",
       "files": 6,
-      "lines": 2148,
+      "lines": 2193,
       "tests": 18
     },
     {
       "name": "agent-tools",
-      "files": 23,
-      "lines": 5515,
-      "tests": 81
+      "files": 26,
+      "lines": 7449,
+      "tests": 98
     }
   ],
   "ciJobNames": [
@@ -122,7 +122,8 @@
     "Artifact",
     "TurnLifecycle",
     "CancelRequested",
-    "Reconciled"
+    "Reconciled",
+    "ControlRecord"
   ],
   "regularTools": [
     "Read",
@@ -137,6 +138,8 @@
     "AskUserQuestion",
     "TransferToAgent",
     "DelegateTask",
+    "SpawnAgent",
+    "RunWorkflow",
     "FinalAnswer",
     "UpdatePlanProgress"
   ]

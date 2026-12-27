@@ -60,7 +60,8 @@ function TopologyPanel({ mode }: { mode: TopologyModeCopy }) {
     label: edge.label,
     kind: edge.kind,
   }));
-  const height = mode.id === "fork" ? 390 : mode.nodes.length > 3 ? 280 : 230;
+  const isWide = mode.id === "legacy-fork";
+  const height = isWide ? 390 : mode.nodes.length > 3 ? 280 : 230;
   const graphLabel = `${mode.label} — ${explorer.diagramAlt}`;
 
   return (
@@ -78,7 +79,7 @@ function TopologyPanel({ mode }: { mode: TopologyModeCopy }) {
             nodes={nodes}
             edges={edges}
             direction={mode.direction}
-            nodeWidth={mode.id === "fork" ? 158 : 190}
+            nodeWidth={isWide ? 158 : 190}
             nodeHeight={60}
             height={height}
             allowPan={!coarse}
@@ -130,7 +131,7 @@ function TopologyPanel({ mode }: { mode: TopologyModeCopy }) {
           nodes={nodes}
           edges={edges}
           direction={mode.direction}
-          nodeWidth={mode.id === "fork" ? 158 : 190}
+          nodeWidth={isWide ? 158 : 190}
           nodeHeight={60}
           height={Math.max(560, height)}
           allowPan
