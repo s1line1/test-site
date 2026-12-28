@@ -16,8 +16,8 @@ React Flow, and Mermaid. The site is static, bilingual (Chinese / English),
 and has a light / dark theme. It has no backend, analytics, or runtime network
 requests; fonts are self-hosted.
 
-The scan is pinned to `agent-claude-code-rust@f44cdcdace88cf2622c0bec6e45701111f3018e2`
-(2026-12-28). The page is a guided reading, not official documentation and
+The scan is pinned to `agent-claude-code-rust@951ace9a2150644c45d63802e33594250316d184`
+(2026-12-29). The page is a guided reading, not official documentation and
 not a substitute for the source. The source repository is private, so the
 rendered site does not link to it; source paths remain as local reading clues.
 

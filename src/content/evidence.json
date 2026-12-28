@@ -911,7 +911,7 @@
   },
   {
     "id": "writer-effect",
-    "path": "crates/agent-tools/src/execution/writer_effect.rs",
+    "path": "crates/agent-app/src/app/turn_service/writer_effect.rs",
     "line": 1,
     "symbol": "writer_effect",
     "label": {
@@ -1207,6 +1207,26 @@
     "label": {
       "zh": "Phase 7 AgentV2 回滚演练",
       "en": "Phase 7 AgentV2 rollback drill"
+    }
+  },
+  {
+    "id": "agent-ui-hub",
+    "path": "crates/agent-ui/src/lib.rs",
+    "line": 1,
+    "symbol": "UiHub",
+    "label": {
+      "zh": "agent-ui：UiHub 事件契约与 Hub（独立于 runtime/app/cli）",
+      "en": "agent-ui: UiHub event contract and hub (independent of runtime/app/cli)"
+    }
+  },
+  {
+    "id": "agent-devtools",
+    "path": "crates/agent-devtools/src/lib.rs",
+    "line": 1,
+    "symbol": "context_bench / fault_runner",
+    "label": {
+      "zh": "agent-devtools：从 app 拆出的诊断与基准工具",
+      "en": "agent-devtools: diagnostic and benchmark tools split out of the app"
     }
   }
 ]

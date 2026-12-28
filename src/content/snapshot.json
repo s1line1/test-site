@@ -1,20 +1,20 @@
 {
   "source": {
     "repository": "https://github.com/s1line1/agent-claude-code-rust",
-    "commit": "f44cdcdace88cf2622c0bec6e45701111f3018e2",
-    "shortCommit": "f44cdcd",
-    "commitDate": "2026-12-28T17:30:51+08:00",
+    "commit": "951ace9a2150644c45d63802e33594250316d184",
+    "shortCommit": "951ace9",
+    "commitDate": "2026-12-29T00:36:51+08:00",
     "scannedAt": "2026-12-28",
     "license": "MIT",
     "workspaceVersion": "0.1.0"
   },
   "metrics": {
-    "productionCrates": 9,
+    "productionCrates": 11,
     "testCrates": 1,
-    "workspaceMembers": 10,
-    "rustFiles": 243,
-    "rustLines": 160772,
-    "testAnnotations": 1620,
+    "workspaceMembers": 12,
+    "rustFiles": 247,
+    "rustLines": 165145,
+    "testAnnotations": 1689,
     "tlaModels": 6,
     "ciJobs": 6,
     "eventKinds": 23,
@@ -25,21 +25,27 @@
   "crates": [
     {
       "name": "agent-app",
-      "files": 21,
-      "lines": 42190,
-      "tests": 399
+      "files": 20,
+      "lines": 41838,
+      "tests": 402
     },
     {
       "name": "agent-cli",
-      "files": 47,
-      "lines": 25089,
-      "tests": 320
+      "files": 43,
+      "lines": 25772,
+      "tests": 345
     },
     {
       "name": "agent-contracts",
-      "files": 37,
-      "lines": 10106,
-      "tests": 86
+      "files": 40,
+      "lines": 10378,
+      "tests": 92
+    },
+    {
+      "name": "agent-devtools",
+      "files": 7,
+      "lines": 3129,
+      "tests": 23
     },
     {
       "name": "agent-llm",
@@ -55,33 +61,39 @@
     },
     {
       "name": "agent-runtime",
-      "files": 27,
-      "lines": 22651,
-      "tests": 146
+      "files": 26,
+      "lines": 21872,
+      "tests": 140
     },
     {
       "name": "agent-state",
       "files": 39,
-      "lines": 31544,
-      "tests": 241
+      "lines": 32375,
+      "tests": 245
     },
     {
       "name": "agent-storage",
       "files": 11,
-      "lines": 5976,
+      "lines": 5978,
       "tests": 86
     },
     {
       "name": "agent-testkit",
-      "files": 6,
-      "lines": 2304,
-      "tests": 18
+      "files": 7,
+      "lines": 2713,
+      "tests": 28
     },
     {
       "name": "agent-tools",
-      "files": 26,
-      "lines": 7500,
-      "tests": 98
+      "files": 24,
+      "lines": 6515,
+      "tests": 94
+    },
+    {
+      "name": "agent-ui",
+      "files": 1,
+      "lines": 1163,
+      "tests": 8
     }
   ],
   "ciJobNames": [

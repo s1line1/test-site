@@ -32,7 +32,7 @@ const en: SiteCopy = {
     traceLabel: "ILLUSTRATIVE TRACE / 01",
     traceTitle: "One agent_v1 Turn",
     traceNote:
-      "Illustrative trace. Event names and states come from control records and projections at f44cdcd; this is not a line-for-line replay of a recorded session.",
+      "Illustrative trace. Event names and states come from control records and projections at 951ace9; this is not a line-for-line replay of a recorded session.",
     traceRows: [
       {
         seq: "001",
@@ -236,7 +236,7 @@ const en: SiteCopy = {
     },
     snapshot: {
       title: "Scan snapshot",
-      note: "Static lexical scan at `f44cdcd`; includes test files and is not a pass count or quality score.",
+      note: "Static lexical scan at `951ace9`; includes test files and is not a pass count or quality score.",
       labels: {
         crates: "production crates / testkit",
         rustFiles: "Rust files",
@@ -421,10 +421,20 @@ const en: SiteCopy = {
           body: "AgentDefinition / Registry, ContextBuilder, Summary, Runner, StepExecutor, Orchestrator, Scheduler, and Workflow.",
           evidence: ["runner-run", "orchestrator-drive"],
         },
+        "agent-ui": {
+          tag: "ui contract",
+          body: "UI event contract and Hub, independent of runtime / app / cli: StepExecutor and UiCommitObserver only write events into a bounded, coalescing UiHub, and the Renderer drains increments in seq order. UI events are never persisted and do not take part in Turn settlement.",
+          evidence: ["agent-ui-hub"],
+        },
         "agent-app": {
           tag: "composition root",
-          body: "App, TurnService, SessionRuntime / SessionHandle, the agent_v1 driver, AgentV2 TeamDriver, artifacts, view, and devtools; wires concrete implementations.",
+          body: "App, TurnService, SessionRuntime / SessionHandle, the agent_v1 driver, AgentV2 TeamDriver, artifacts, and view; wires concrete implementations.",
           evidence: ["turn-submit", "agent-v1-drive", "team-driver"],
+        },
+        "agent-devtools": {
+          tag: "devtools",
+          body: "Diagnostic and benchmark development tools split out of the app library: context_bench, fault_runner, and their bin entry points.",
+          evidence: ["agent-devtools"],
         },
         "agent-cli": {
           tag: "entry",
@@ -442,11 +452,12 @@ const en: SiteCopy = {
         { from: "agent-storage", to: "agent-platform", label: "", kind: "dep" },
         { from: "agent-tools", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-tools", to: "agent-platform", label: "", kind: "dep" },
-        { from: "agent-tools", to: "agent-state", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-platform", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-state", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-tools", label: "", kind: "dep" },
+        { from: "agent-runtime", to: "agent-ui", label: "", kind: "dep" },
+        { from: "agent-ui", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-platform", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-llm", label: "", kind: "dep" },
@@ -454,17 +465,25 @@ const en: SiteCopy = {
         { from: "agent-app", to: "agent-storage", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-tools", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-runtime", label: "", kind: "dep" },
+        { from: "agent-app", to: "agent-ui", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-app", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-contracts", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-platform", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-runtime", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-state", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-storage", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-tools", label: "", kind: "dep" },
         { from: "agent-cli", to: "agent-app", label: "", kind: "dep" },
         { from: "agent-cli", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-cli", to: "agent-platform", label: "", kind: "dep" },
-        { from: "agent-cli", to: "agent-runtime", label: "", kind: "dep" },
+        { from: "agent-cli", to: "agent-ui", label: "", kind: "dep" },
       ],
       nodeListLabel: "Node list",
       detailEmpty: "Select a node in the map or the node list to see its details.",
       ownsLabel: "Owns",
       boundaryLabel: "Boundary",
       graphNote:
-        "Edge kinds are in the legend above. The crate map contains only the nine production members; `agent-testkit` is allowed only as a dev-dependency, and `agent-sandbox-v2` is excluded from the current workspace.",
+        "Edge kinds are in the legend above. The crate map contains only the eleven production members; `agent-testkit` is allowed only as a dev-dependency, and `agent-sandbox-v2` is excluded from the current workspace.",
     },
     principles: {
       title: "Two boundaries matter more than one diagram",
@@ -1727,7 +1746,7 @@ const en: SiteCopy = {
     "vocabulary": {
       "title": "23 event kinds, still one ledger",
       "body": "The enum still has 23 event kinds. `ControlRecord` is the shared agent_v1 / agent_v2 control envelope: its changes can be TurnRootStarted, SpawnCommitted … TaskResultDelivered, or AgentV2's CreateTeam, PostTeamMessage, CastTeamVote, AcquireWorkspaceWriteLease, and so on. AgentV2 adds no EventKind.",
-      "note": "Source: the `EventKind` enum at baseline f44cdcd. ContentItem has more variants than event kinds; legacy TurnLifecycle / TaskLifecycle remain readable, but a new agent_v1 / agent_v2 Turn does not write them.",
+      "note": "Source: the `EventKind` enum at baseline 951ace9. ContentItem has more variants than event kinds; legacy TurnLifecycle / TaskLifecycle remain readable, but a new agent_v1 / agent_v2 Turn does not write them.",
       "evidence": [
         "event-kinds"
       ]
@@ -2343,7 +2362,7 @@ const en: SiteCopy = {
           "body": "An earlier round of review, fixes, and residual issues."
         },
         {
-          "label": "Source at f44cdcd",
+          "label": "Source at 951ace9",
           "body": "The full Rust code and tests at the pinned commit."
         }
       ]

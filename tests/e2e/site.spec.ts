@@ -78,7 +78,7 @@ test("architecture map switches views, selects nodes and opens full screen", asy
     timeout: 20_000,
   });
   await page.locator("#architecture").getByRole("tab", { name: /Crate 依赖|Crate deps/ }).click();
-  await expect(page.locator("#system-map-crates-inline-host .react-flow__node")).toHaveCount(9, {
+  await expect(page.locator("#system-map-crates-inline-host .react-flow__node")).toHaveCount(11, {
     timeout: 20_000,
   });
   const picker = page.locator("#architecture .node-picker button").filter({ hasText: "agent-llm" });
@@ -89,7 +89,7 @@ test("architecture map switches views, selects nodes and opens full screen", asy
   await page.locator("#architecture .architecture-graph .graph-stage__expand").first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".react-flow__node")).toHaveCount(9);
+  await expect(dialog.locator(".react-flow__node")).toHaveCount(11);
   await dialog.getByRole("button", { name: /关闭|Close/ }).click();
   await expect(dialog).toBeHidden();
 });
