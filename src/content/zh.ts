@@ -31,7 +31,7 @@ const zh: SiteCopy = {
     primaryCta: "从一次 Turn 开始",
     traceLabel: "ILLUSTRATIVE TRACE / 01",
     traceTitle: "一次 agent_v1 Turn",
-    traceNote: "示意轨迹；事件名与状态取自 f44cdcd 的控制记录与投影，并非一次真实会话的逐行复刻。",
+    traceNote: "示意轨迹；事件名与状态取自 951ace9 的控制记录与投影，并非一次真实会话的逐行复刻。",
     traceRows: [
       {
         seq: "001",
@@ -251,7 +251,7 @@ const zh: SiteCopy = {
     },
     snapshot: {
       title: "扫描读数",
-      note: "截至 `f44cdcd` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
+      note: "截至 `951ace9` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
       labels: {
         crates: "生产 crate / testkit",
         rustFiles: "Rust 文件",
@@ -434,10 +434,20 @@ const zh: SiteCopy = {
           body: "AgentDefinition / Registry、ContextBuilder、Summary、Runner、StepExecutor、Orchestrator、Scheduler 与 Workflow。",
           evidence: ["runner-run", "orchestrator-drive"],
         },
+        "agent-ui": {
+          tag: "UI 契约",
+          body: "UI 事件契约与 Hub，独立于 runtime / app / cli：StepExecutor 与 UiCommitObserver 只把事件写入有界、可合并的 UiHub，Renderer 按 seq 排空增量；UI 事件不落盘，也不参与 Turn settle。",
+          evidence: ["agent-ui-hub"],
+        },
         "agent-app": {
           tag: "组合根",
-          body: "App、TurnService、SessionRuntime / SessionHandle、agent_v1 driver、AgentV2 TeamDriver、artifacts、view 与 devtools；装配具体实现。",
+          body: "App、TurnService、SessionRuntime / SessionHandle、agent_v1 driver、AgentV2 TeamDriver、artifacts 与 view；装配具体实现。",
           evidence: ["turn-submit", "agent-v1-drive", "team-driver"],
+        },
+        "agent-devtools": {
+          tag: "开发工具",
+          body: "从 app 库拆出的诊断与基准开发工具，含 context_bench、fault_runner 及其 bin 入口。",
+          evidence: ["agent-devtools"],
         },
         "agent-cli": {
           tag: "入口",
@@ -455,11 +465,12 @@ const zh: SiteCopy = {
         { from: "agent-storage", to: "agent-platform", label: "", kind: "dep" },
         { from: "agent-tools", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-tools", to: "agent-platform", label: "", kind: "dep" },
-        { from: "agent-tools", to: "agent-state", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-platform", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-state", label: "", kind: "dep" },
         { from: "agent-runtime", to: "agent-tools", label: "", kind: "dep" },
+        { from: "agent-runtime", to: "agent-ui", label: "", kind: "dep" },
+        { from: "agent-ui", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-platform", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-llm", label: "", kind: "dep" },
@@ -467,17 +478,25 @@ const zh: SiteCopy = {
         { from: "agent-app", to: "agent-storage", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-tools", label: "", kind: "dep" },
         { from: "agent-app", to: "agent-runtime", label: "", kind: "dep" },
+        { from: "agent-app", to: "agent-ui", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-app", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-contracts", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-platform", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-runtime", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-state", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-storage", label: "", kind: "dep" },
+        { from: "agent-devtools", to: "agent-tools", label: "", kind: "dep" },
         { from: "agent-cli", to: "agent-app", label: "", kind: "dep" },
         { from: "agent-cli", to: "agent-contracts", label: "", kind: "dep" },
         { from: "agent-cli", to: "agent-platform", label: "", kind: "dep" },
-        { from: "agent-cli", to: "agent-runtime", label: "", kind: "dep" },
+        { from: "agent-cli", to: "agent-ui", label: "", kind: "dep" },
       ],
       nodeListLabel: "节点列表",
       detailEmpty: "点击图中节点或下方按钮查看细节。",
       ownsLabel: "负责",
       boundaryLabel: "边界",
       graphNote:
-        "运行图的边类型见上方图例。Crate 图只包含 9 个生产成员；`agent-testkit` 仅允许被 dev-dependencies 使用，`agent-sandbox-v2` 被排除在当前 workspace 之外。",
+        "运行图的边类型见上方图例。Crate 图只包含 11 个生产成员；`agent-testkit` 仅允许被 dev-dependencies 使用，`agent-sandbox-v2` 被排除在当前 workspace 之外。",
     },
     principles: {
       title: "两条边界，比一张图更重要",
@@ -1739,7 +1758,7 @@ const zh: SiteCopy = {
     "vocabulary": {
       "title": "23 种事件，仍在同一本账",
       "body": "枚举仍是 23 种事件；`ControlRecord` 是 agent_v1 / agent_v2 共用的控制信封，其 changes 可以是 TurnRootStarted、SpawnCommitted…TaskResultDelivered，也可以是 AgentV2 的 CreateTeam、PostTeamMessage、CastTeamVote、AcquireWorkspaceWriteLease 等。AgentV2 没有新增 EventKind。",
-      "note": "Source: `EventKind` enum at baseline f44cdcd. ContentItem 的变体比事件类型更多；旧 TurnLifecycle / TaskLifecycle 仍可读，但新 agent_v1 / agent_v2 Turn 不写。",
+      "note": "Source: `EventKind` enum at baseline 951ace9. ContentItem 的变体比事件类型更多；旧 TurnLifecycle / TaskLifecycle 仍可读，但新 agent_v1 / agent_v2 Turn 不写。",
       "evidence": [
         "event-kinds"
       ]
@@ -2355,7 +2374,7 @@ const zh: SiteCopy = {
           "body": "较早一轮审查、修复与残余问题。"
         },
         {
-          "label": "Source at f44cdcd",
+          "label": "Source at 951ace9",
           "body": "固定 commit 上的完整 Rust 代码与测试。"
         }
       ]
