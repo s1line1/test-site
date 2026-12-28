@@ -1,10 +1,10 @@
 {
   "source": {
     "repository": "https://github.com/s1line1/agent-claude-code-rust",
-    "commit": "e37e5a51f4360080b6133747edec0be7ae5f2d0a",
-    "shortCommit": "e37e5a5",
-    "commitDate": "2026-12-27T15:18:30+08:00",
-    "scannedAt": "2026-12-27",
+    "commit": "f44cdcdace88cf2622c0bec6e45701111f3018e2",
+    "shortCommit": "f44cdcd",
+    "commitDate": "2026-12-28T17:30:51+08:00",
+    "scannedAt": "2026-12-28",
     "license": "MIT",
     "workspaceVersion": "0.1.0"
   },
@@ -12,75 +12,75 @@
     "productionCrates": 9,
     "testCrates": 1,
     "workspaceMembers": 10,
-    "rustFiles": 228,
-    "rustLines": 134996,
-    "testAnnotations": 1493,
+    "rustFiles": 243,
+    "rustLines": 160772,
+    "testAnnotations": 1620,
     "tlaModels": 6,
     "ciJobs": 6,
     "eventKinds": 23,
     "regularTools": 4,
-    "controlPlaneTools": 10,
+    "controlPlaneTools": 24,
     "excludedCrate": "agent-sandbox-v2"
   },
   "crates": [
     {
       "name": "agent-app",
-      "files": 19,
-      "lines": 30437,
-      "tests": 342
+      "files": 21,
+      "lines": 42190,
+      "tests": 399
     },
     {
       "name": "agent-cli",
-      "files": 43,
-      "lines": 22267,
-      "tests": 300
+      "files": 47,
+      "lines": 25089,
+      "tests": 320
     },
     {
       "name": "agent-contracts",
-      "files": 33,
-      "lines": 8973,
-      "tests": 83
+      "files": 37,
+      "lines": 10106,
+      "tests": 86
     },
     {
       "name": "agent-llm",
-      "files": 9,
-      "lines": 6018,
-      "tests": 122
+      "files": 11,
+      "lines": 7505,
+      "tests": 139
     },
     {
       "name": "agent-platform",
-      "files": 17,
-      "lines": 4952,
-      "tests": 79
+      "files": 18,
+      "lines": 5907,
+      "tests": 87
     },
     {
       "name": "agent-runtime",
       "files": 27,
-      "lines": 20088,
-      "tests": 139
+      "lines": 22651,
+      "tests": 146
     },
     {
       "name": "agent-state",
-      "files": 37,
-      "lines": 26645,
-      "tests": 226
+      "files": 39,
+      "lines": 31544,
+      "tests": 241
     },
     {
       "name": "agent-storage",
       "files": 11,
-      "lines": 5974,
+      "lines": 5976,
       "tests": 86
     },
     {
       "name": "agent-testkit",
       "files": 6,
-      "lines": 2193,
+      "lines": 2304,
       "tests": 18
     },
     {
       "name": "agent-tools",
       "files": 26,
-      "lines": 7449,
+      "lines": 7500,
       "tests": 98
     }
   ],
@@ -141,6 +141,20 @@
     "SpawnAgent",
     "RunWorkflow",
     "FinalAnswer",
-    "UpdatePlanProgress"
+    "UpdatePlanProgress",
+    "SendMessage",
+    "AckMessages",
+    "OpenDiscussion",
+    "CastVote",
+    "CloseDiscussion",
+    "BlackboardPut",
+    "BlackboardGet",
+    "BlackboardList",
+    "WaitForTeam",
+    "FormTeam",
+    "Propose",
+    "Critique",
+    "InviteAgent",
+    "RequestDecision"
   ]
 }

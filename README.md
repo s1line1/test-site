@@ -5,17 +5,19 @@ An independent, interactive source reading of
 It explains the runtime as the code actually implements it: deterministic
 scheduling, agent_v1 control records, WorkScope-scoped TaskStage
 collaboration (spawn / handoff / workflow), thread-scoped context, durable
-tool approval, explicit recovery, context compaction, and the Plan → Review →
-Execute gate. It also separates the default agent_v1 path from the read-only
-legacy Session path and calls out the agent_v1 gates that default to off.
+tool approval, explicit recovery, context compaction, the Plan → Review →
+Execute gate, and the opt-in AgentV2 collective mode (teams, messages,
+discussions, blackboard, write lease, model bindings, and cost controls). It
+also separates the default agent_v1 path from the read-only legacy Session
+path and calls out the gates that default to off.
 
 Built with **React 19 + TypeScript + Vite**, Tailwind CSS 4, Radix primitives,
 React Flow, and Mermaid. The site is static, bilingual (Chinese / English),
 and has a light / dark theme. It has no backend, analytics, or runtime network
 requests; fonts are self-hosted.
 
-The scan is pinned to `agent-claude-code-rust@e37e5a51f4360080b6133747edec0be7ae5f2d0a`
-(2026-12-27). The page is a guided reading, not official documentation and
+The scan is pinned to `agent-claude-code-rust@f44cdcdace88cf2622c0bec6e45701111f3018e2`
+(2026-12-28). The page is a guided reading, not official documentation and
 not a substitute for the source. The source repository is private, so the
 rendered site does not link to it; source paths remain as local reading clues.
 

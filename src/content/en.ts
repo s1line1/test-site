@@ -27,12 +27,12 @@ const en: SiteCopy = {
     titleLead: "Every step,",
     titleAccent: "on the record.",
     description:
-      "Take agent-claude-code-rust apart and see how it actually runs: one process, deterministic control, and an event log as the source of truth. New Sessions use agent_v1 by default—WorkScope owns waiting and budgets, Thread owns context, and the multi-agent gates start off.",
+      "Take agent-claude-code-rust apart and see how it actually runs: one process, and an event log as the source of truth. With gates off, a new Session runs agent_v1's WorkScope / TaskStage; only enabling agent_v2_collective_gate makes /new enter the bounded-concurrency AgentV2 Team.",
     primaryCta: "Start with one Turn",
     traceLabel: "ILLUSTRATIVE TRACE / 01",
     traceTitle: "One agent_v1 Turn",
     traceNote:
-      "Illustrative trace. Event names and states come from control records and projections at e37e5a5; this is not a line-for-line replay of a recorded session.",
+      "Illustrative trace. Event names and states come from control records and projections at f44cdcd; this is not a line-for-line replay of a recorded session.",
     traceRows: [
       {
         seq: "001",
@@ -93,7 +93,7 @@ const en: SiteCopy = {
       { value: "{productionCrates} + {testCrates}", label: "crates", hint: "production + testkit" },
       { value: "1", label: "process", hint: "no daemon, no worker pool" },
       { value: "2", label: "protocols", hint: "OpenAI-compatible · Anthropic" },
-      { value: "{regularTools} + {controlPlaneTools}", label: "tools", hint: "catalog + control plane; 3 gates off" },
+      { value: "{regularTools} + {controlPlaneTools}", label: "tools", hint: "catalog + control plane; 4 gates off" },
     ],
     scrollHint: "Scroll down and follow one commit",
   },
@@ -108,25 +108,25 @@ const en: SiteCopy = {
       {
         number: "01",
         title: "Control lives in the reduced state, not in the model.",
-        body: "`drive_agent_v1_turn` selects a runnable TaskStage from the durable `OpenedControlWriter` projection; the reducer applies a `ControlRecord`’s changes all-or-nothing. The model only decides inside one think; it cannot mutate control state directly.",
-        evidence: ["control-reducer", "agent-v1-drive", "control-record"],
+        body: "`drive_agent_v1_turn` selects a runnable TaskStage from the durable `OpenedControlWriter` projection; AgentV2's `TeamDriver` runs several TaskStages concurrently under TeamPolicy. The reducer applies a `ControlRecord`’s changes all-or-nothing, and the model cannot mutate control state directly.",
+        evidence: ["control-reducer", "agent-v1-drive", "control-record", "team-driver"],
       },
       {
         number: "02",
         title: "An Agent is a frozen policy; WorkScope owns waiting and budget.",
-        body: "New Sessions default to `agent_v1`: an `AgentInstance` has identity and a thread, a `TaskStage` is one execution stage, and a `WorkScope` owns waiting, delivery, and budget. Collaboration still runs in one process over one JSONL log.",
-        evidence: ["agent-instance", "work-scope", "task-stage"],
+        body: "With gates off, a new Session is `agent_v1`: an `AgentInstance` has identity and a thread, a `TaskStage` is one execution stage, and a `WorkScope` owns waiting, delivery, and budget. Enabling `agent_v2_collective_gate` makes `/new` default to `agent_v2`: Team, Channel, Discussion, Blackboard, and WorkspaceWriteLease all join the same v15 JSONL, still in one process.",
+        evidence: ["agent-v2-gate", "agent-v2-default", "collective-types", "task-stage"],
       },
       {
         number: "03",
         title: "JSONL is truth. SQLite is an index.",
-        body: "Authoritative state lives in the event stream. SQLite (schema v5) stores session metadata, writer leases, dedupe, and the rebuildable control_command idempotency index; it does not own a separate Turn/Task/Tool projection. A lagging projection can catch up and a lost one can be rebuilt; there is still no cross-store transaction.",
+        body: "Authoritative state lives in JSONL (format v15). SQLite (schema v5) stores session metadata, writer leases, dedupe, and the rebuildable control_command idempotency index; it does not own a separate Turn/Task/Tool projection. A lagging projection can catch up and a lost one can be rebuilt; there is still no cross-store transaction.",
         evidence: ["jsonl-store", "sqlite-schema", "writer-commit"],
       },
       {
         number: "04",
         title: "Approval is a state machine, not a modal.",
-        body: "`AwaitingApproval` is durable state, not UI ephemera. Every valid Bash call needs a human decision; only an explicit decision moves `Approved → Running → Succeeded/Failed`, and `OutcomeUnknown` leaves only by human reconciliation. With all three gates off by default, a new agent_v1 Session has read-only tools only.",
+        body: "`AwaitingApproval` is durable state, not UI ephemera. Every valid Bash call needs a human decision; only an explicit decision moves `Approved → Running → Succeeded/Failed`, and `OutcomeUnknown` leaves only by human reconciliation. All opt-in gates start off: a new agent_v1 Session is read-only by default, and AgentV2 has its own gate.",
         evidence: ["bash-confirm", "tool-status", "approval-confined"],
       },
       {
@@ -138,20 +138,20 @@ const en: SiteCopy = {
       {
         number: "06",
         title: "Recovery rebuilds state; it does not replay side effects.",
-        body: "Opening an `agent_v1` Session replays control records, validates invariants, and rebuilds DomainState; it cannot auto-resume or replay side effects. Legacy Sessions are read-only in this build: no lease, no projection repair, no event append.",
+        body: "Opening an `agent_v1` or `agent_v2` Session replays control records, validates invariants, and rebuilds DomainState; it cannot auto-resume or replay side effects. Legacy Sessions are read-only in this build: no lease, no projection repair, no event append.",
         evidence: ["profile-decision", "control-reducer", "session-opener", "validate-state"],
       },
     ],
     objects: {
-      title: "Eight words that must not blur",
-      body: "Session is the event container; a Turn is one submission rooted at a WorkScope. WorkScope owns waiting and budget, TaskStage is one execution stage, and AgentInstance / AgentThread make collaboration addressable. A Tool still has its own lifecycle; ExecutionAttempt is still not persisted.",
+      title: "Nine words that must not blur",
+      body: "Session is the event container; a Turn is one submission rooted at a WorkScope. WorkScope owns waiting and budget, TaskStage is one execution stage, and AgentInstance / AgentThread make collaboration addressable; AgentV2 adds Team. A Tool still has its own lifecycle; ExecutionAttempt is still not persisted.",
       levels: [
         {
           id: "session",
           label: "Session",
           role: "The event container for a workspace",
           durable: "JSONL header + SQLite profile",
-          note: "`execution_profile` is fixed at creation; new Sessions default to `agent_v1`, legacy is read-only in this build.",
+          note: "`execution_profile` is fixed at creation; with gates off a new Session is `agent_v1`, enabling `agent_v2_collective_gate` makes `agent_v2` the default, legacy is read-only.",
           tone: "neutral",
         },
         {
@@ -195,6 +195,14 @@ const en: SiteCopy = {
           tone: "neutral",
         },
         {
+          id: "team",
+          label: "Team",
+          role: "AgentV2's bounded collaboration boundary",
+          durable: "control-record projection",
+          note: "TeamPolicy caps members / concurrency; writer tools acquire WorkspaceWriteLease and wait durably when it is busy.",
+          tone: "warn",
+        },
+        {
           id: "tool",
           label: "Tool execution",
           role: "The lifecycle of one tool call",
@@ -213,22 +221,22 @@ const en: SiteCopy = {
       ],
       attemptLabel: "An easy-to-miss boundary",
       attemptNote:
-        "`ExecutionAttempt` recovery metadata is still not persisted, and agent_v1 has no Task-level automatic retry. Do not hear replaying control records as “auto-resumable”.",
+        "`ExecutionAttempt` recovery metadata is still not persisted, and neither agent_v1 nor agent_v2 has a Task-level automatic retry. Do not hear replaying control records as “auto-resumable”.",
     },
     not: {
       title: "A name does not make it something else",
       items: [
-        "Not a default multi-agent swarm: spawn / handoff / workflow sit behind gates that start off; there is no inter-agent RPC, mailbox, or resident Worker.",
+        "Not a default concurrent swarm: `agent_v2_collective_gate` starts off; even AgentV2 is one-process TeamDriver concurrency, not cross-process / network Agents, MCP/A2A, or a resident daemon.",
         "Not general Durable Execution: no automatic retries, compensation, or exactly-once external side effects.",
         "Not a complete OS sandbox: OS write isolation applies only when available; read and network are outside Bash’s sandbox.",
-        "Not one model per Agent: routing comes from the global transport today; `AgentDefinition.model` is not consumed.",
+        "Not heterogeneous models by default: only `model_bindings` / `model_cards` / `agent.agents.<role>.model_binding` opt into per-role routing; unbound roles still use the global active provider/model, and old `AgentDefinition.model` is still unused.",
         "Not a graph engine: a WorkflowRun is a deterministic sequential / loop controller, not an LLM-planned DAG.",
       ],
       note: "These are not things “not thought of yet.” They are abstractions the current code explicitly does not provide. Later chapters take each one apart.",
     },
     snapshot: {
       title: "Scan snapshot",
-      note: "Static lexical scan at `e37e5a5`; includes test files and is not a pass count or quality score.",
+      note: "Static lexical scan at `f44cdcd`; includes test files and is not a pass count or quality score.",
       labels: {
         crates: "production crates / testkit",
         rustFiles: "Rust files",
@@ -274,10 +282,10 @@ const en: SiteCopy = {
         },
         turn: {
           tag: "use cases",
-          body: "`TurnService::submit_inner` reads the Session profile first: `agent_v1` goes to `submit_agent_v1_inner`, which is what new Sessions use; legacy Sessions have only a read-only entry. `SessionRuntime` selects JSONL, SQLite, opener, and writer.",
+          body: "`TurnService` reads the Session profile first: `agent_v1` goes to `submit_agent_v1_inner`, `agent_v2` to a TeamDriver collective turn; `agent_v2_collective_gate` starts off, so a new Session is still `agent_v1` until enabled. `SessionRuntime` selects JSONL, SQLite, opener, and writer.",
           owns: ["Turn use cases", "profile and gates", "Session assembly"],
-          boundary: "Turns in one Session serialize through turn_lock; agent_v1 Turn state is projected from the root WorkScope, with no separate TurnLifecycle write path.",
-          evidence: ["turn-submit", "turn-lock", "session-profile"],
+          boundary: "Turns in one Session serialize through turn_lock; Turn state is projected from the root WorkScope, with no separate TurnLifecycle write path.",
+          evidence: ["turn-submit", "turn-lock", "session-profile", "agent-v2-gate"],
         },
         host: {
           tag: "runtime port",
@@ -288,16 +296,16 @@ const en: SiteCopy = {
         },
         control: {
           tag: "control kernel",
-          body: "`OpenedControlWriter` writes every change that must take effect together as one `ControlRecord`: the reducer validates invariants and then applies the whole changes list. `drive_agent_v1_turn` selects a TaskStage from the reduced DomainState, not an in-memory scheduler table.",
-          owns: ["ControlRecord", "DomainState reduction", "budget / wait / close"],
-          boundary: "The model can only propose through a tool call; policy and state transitions are checked by the control plane.",
-          evidence: ["control-record", "control-reducer", "agent-v1-drive"],
+          body: "`OpenedControlWriter` writes every change that must take effect together as one `ControlRecord`: the reducer validates invariants and then applies the whole changes list. `drive_agent_v1_turn` selects a TaskStage from the reduced DomainState; AgentV2's `TeamDriver` runs multiple TaskStages concurrently under TeamPolicy, still submitting control records one by one.",
+          owns: ["ControlRecord", "DomainState reduction", "TeamDriver concurrency", "budget / wait / close"],
+          boundary: "The model can only propose through a tool call; policy, TeamPolicy, and state transitions are checked by the control plane.",
+          evidence: ["control-record", "control-reducer", "agent-v1-drive", "team-driver"],
         },
         orch: {
           tag: "legacy scheduling",
           body: "The legacy `Orchestrator` picks an AgentTask through pure `scheduler::{next_runnable,next_runnable_batch,admit}` functions, then calls `TaskRunner`. A new Session takes the agent_v1 control path and no longer enters this parallel Branch scheduler.",
           owns: ["legacy Task choice", "admission and budget", "settlement and convergence"],
-          boundary: "Legacy Sessions are read-only now; parallel Branch and the default 120s deadline exist only in old logs and tests, not as new-Session capabilities.",
+          boundary: "Legacy Sessions are read-only now; parallel Branch and the default 120s deadline exist only in old logs and tests, not as AgentV1/AgentV2 concurrency.",
           evidence: ["orchestrator-drive", "orchestrator-drive-inner", "scheduler-limits"],
         },
         runner: {
@@ -316,45 +324,45 @@ const en: SiteCopy = {
         },
         llm: {
           tag: "model port",
-          body: "`LlmTransport` is a contracts port; production adapters are OpenAI-compatible Chat Completions and Anthropic Messages. `LlmTransportHandle` allows swapping the transport at runtime.",
-          owns: ["ChatRequest / LlmReply", "SSE streaming adapters", "retries and model discovery"],
-          boundary: "Only text and function tool calling; model choice is one global active provider/model, not per-agent.",
-          evidence: ["llm-port", "llm-handle", "llm-retry"],
+          body: "`LlmTransport` is a contracts port; production adapters are OpenAI-compatible Chat Completions and Anthropic Messages. `LlmTransportHandle` allows swapping the transport at runtime; the optional `ModelRouter` routes `model.model_bindings` to different provider/models (unbound roles still use the global active provider/model).",
+          owns: ["ChatRequest / LlmReply", "SSE streaming adapters", "retries and model discovery", "optional model binding"],
+          boundary: "Only text and function tool calling; `AgentDefinition.model` is still not consumed—real per-role routing goes through `model_binding` / `ModelRouter`.",
+          evidence: ["llm-port", "llm-handle", "llm-retry", "model-binding", "model-router"],
         },
         tools: {
           tag: "tool plane",
           body: "`ToolCatalog` owns catalog tools and approval rules; `CommandExecutor` owns Bash process groups, environment, timeouts, and output. `ToolExecution` lifecycles are written to the event stream.",
           owns: ["Read / Write / Bash / web_search", "approval classification", "Bash execution isolation"],
-          boundary: "Control-plane tools are not here; approval is not OS isolation either. With the writer gate off, an agent_v1 TaskPolicy is not granted writer tools.",
-          evidence: ["tool-catalog", "bash-confirm", "command-exec"],
+          boundary: "Control-plane tools are not here; approval is not OS isolation either. An AgentV2 writer tool must acquire the workspace write lease and waits durably in Waiting(WorkspaceWriteLease) when busy.",
+          evidence: ["tool-catalog", "bash-confirm", "command-exec", "write-lease"],
         },
         state: {
           tag: "state",
-          body: "`SessionWriter::commit_control` replays, validates, appends one ControlRecord, and updates projections inside one writer gate; `SessionOpener` handles open, replay, normalization, and restore. The legacy `ExecutionStore` remains the old-path in-memory index.",
-          owns: ["Session write protocol", "ControlRecord reducer / journal", "replay / normalization"],
+          body: "`SessionWriter::commit_control` replays, validates, appends one ControlRecord (JSONL format v15), and updates projections inside one writer gate; `SessionOpener` handles open, replay, normalization, and restore. The legacy `ExecutionStore` remains the old-path in-memory index.",
+          owns: ["Session write protocol", "ControlRecord reducer / journal", "collective state reduction", "replay / normalization"],
           boundary: "JSONL lands first and a projection failure does not roll back committed events; only the whole changes list of one ControlRecord is atomic.",
           evidence: ["writer-commit", "control-reducer", "control-journal", "session-opener"],
         },
         storage: {
           tag: "persistence",
-          body: "`JsonlEventStore` holds the authoritative event stream; SQLite (schema v5, with execution_profile and control_command) holds session meta, writer lease, dedupe, workspace session, and a rebuildable control idempotency index.",
+          body: "`JsonlEventStore` holds the authoritative event stream (format v15); SQLite (schema v5, with execution_profile and control_command) holds session meta, writer lease, dedupe, workspace session, and a rebuildable control idempotency index.",
           owns: ["JSONL files", "SQLite metadata / lease / dedupe", "control_command idempotency index"],
           boundary: "No Turn / Task / Tool state tables and no cross-store transaction; control_command is a derived cache.",
           evidence: ["jsonl-store", "sqlite-schema", "control-command", "writer-projection"],
         },
         agentdef: {
           tag: "frozen policy",
-          body: "`AgentDefinition` + `AgentRegistry` supply assistant and researcher instructions, tool upper bounds, budgets, and collaboration upper bounds (`spawn_targets` / `can_handoff_to` / `allowed_workflows`); `effective_policy` is the single intersection entry.",
-          owns: ["assistant / researcher definitions", "tool and budget upper bounds", "frozen InstancePolicy / TaskPolicy"],
-          boundary: "No `Agent` trait and no Runner per Agent; `AgentDefinition.model` is not consumed yet.",
-          evidence: ["agent-registry", "effective-policy"],
+          body: "`AgentDefinition` + `AgentRegistry` supply assistant / researcher instructions, tool upper bounds, budgets, and collaboration bounds; `agent.agents.<role>` can override a role profile, and `model_binding` selects an optional ModelRouter binding. `effective_policy` is the single policy intersection entry.",
+          owns: ["assistant / researcher and custom roles", "tool and budget upper bounds", "frozen InstancePolicy / TaskPolicy", "role model_binding"],
+          boundary: "No `Agent` trait and no Runner per Agent; old `AgentDefinition.model` is still unused.",
+          evidence: ["agent-registry", "effective-policy", "model-binding"],
         },
         platform: {
           tag: "platform",
-          body: "Config, AppHome, logging, signals, fault hooks, and `WorkspaceTrustStore`. `AgentConfig` also carries three opt-in agent_v1 gates and `ask_all_approvals`, all off by default.",
-          owns: ["config and provider choice", "gates and approval mode", "Workspace Trust"],
+          body: "Config, AppHome, logging, signals, fault hooks, and `WorkspaceTrustStore`. `AgentConfig` carries three AgentV1 gates, `agent_v2_collective_gate`, `ask_all_approvals`, and other opt-in settings, all off by default; the `/setting` whitelist can change them atomically with an automatic reload.",
+          owns: ["config and provider choice", "gates and approval mode", "Workspace Trust", "`/setting`"],
           boundary: "Trust is not per-call authorization, and it does not replace approval or the sandbox.",
-          evidence: ["trust-store", "config-defaults", "agent-gates"],
+          evidence: ["trust-store", "config-defaults", "agent-gates", "agent-v2-gate", "settings-key"],
         },
       },
       runtimeEdges: [
@@ -370,7 +378,7 @@ const en: SiteCopy = {
         { from: "ctx", to: "llm", label: "ChatRequest / LlmReply", kind: "call" },
         { from: "runner", to: "tools", label: "invoke approved tool", kind: "call" },
         { from: "runner", to: "host", label: "TaskHost: commit · UI", kind: "port" },
-        { from: "host", to: "control", label: "AgentV1TaskHost: commit", kind: "port" },
+        { from: "host", to: "control", label: "AgentV1/V2 TaskHost: commit", kind: "port" },
         { from: "orch", to: "state", label: "load task · settle", kind: "state" },
         { from: "tools", to: "state", label: "claim · finish", kind: "state" },
         { from: "host", to: "state", label: "SessionWriter", kind: "state" },
@@ -380,8 +388,8 @@ const en: SiteCopy = {
       crateNodes: {
         "agent-contracts": {
           tag: "protocols",
-          body: "Cross-crate DTOs, IDs, errors, status enums, ports, plus value types for ControlRecord / WorkScope / TaskStage / policy. No internal dependencies.",
-          evidence: ["workspace-cargo", "llm-port", "control-record"],
+          body: "Cross-crate DTOs, IDs, errors, status enums, ports, plus value types for ControlRecord / WorkScope / TaskStage / Team / ModelBinding / policy. No internal dependencies.",
+          evidence: ["workspace-cargo", "llm-port", "control-record", "collective-types"],
         },
         "agent-platform": {
           tag: "platform",
@@ -390,13 +398,13 @@ const en: SiteCopy = {
         },
         "agent-llm": {
           tag: "adapters",
-          body: "OpenAI-compatible and Anthropic transports, SSE decoding, retry, and model discovery.",
-          evidence: ["llm-retry", "llm-retryable"],
+          body: "OpenAI-compatible and Anthropic transports, SSE decoding, retry, model discovery, ModelRouter, and rate-limit / queue metrics.",
+          evidence: ["llm-retry", "llm-retryable", "model-router", "rate-limit-metrics"],
         },
         "agent-state": {
           tag: "state policy",
-          body: "Replay, control reducer / journal, budget checks, normalization, Writer / Opener, and legacy Workflow runtime state.",
-          evidence: ["writer-commit", "session-opener", "control-reducer"],
+          body: "Replay, control reducer / journal, collective state reduction, budget checks, normalization, Writer / Opener, and legacy Workflow runtime state.",
+          evidence: ["writer-commit", "session-opener", "control-reducer", "collective-types"],
         },
         "agent-storage": {
           tag: "storage implementation",
@@ -415,8 +423,8 @@ const en: SiteCopy = {
         },
         "agent-app": {
           tag: "composition root",
-          body: "App, TurnService, SessionRuntime / SessionHandle, the agent_v1 Turn driver, view, and devtools; wires concrete implementations.",
-          evidence: ["turn-submit", "agent-v1-drive"],
+          body: "App, TurnService, SessionRuntime / SessionHandle, the agent_v1 driver, AgentV2 TeamDriver, artifacts, view, and devtools; wires concrete implementations.",
+          evidence: ["turn-submit", "agent-v1-drive", "team-driver"],
         },
         "agent-cli": {
           tag: "entry",
@@ -484,7 +492,7 @@ const en: SiteCopy = {
       index: "03",
       kicker: "WITHIN ONE TURN / 执行",
       title: "Who actually moves inside one Turn",
-      lede: "No background worker is waiting for you. After submission, one async future in one process drives scheduling, the model, tools, and persistence. How it stops is also part of the state machine.",
+      lede: "No background worker is waiting for you. After submission, one process drives the model, tools, and persistence: AgentV1 uses one async future to run TaskStages serially; optional AgentV2 TeamDriver runs several TaskStages concurrently under TeamPolicy while every control change is still committed serially. How it stops is also part of the state machine.",
     },
     lab: {
       title: "Scenario lab",
@@ -886,11 +894,11 @@ const en: SiteCopy = {
       "index": "04",
       "kicker": "COLLABORATION / WORK SCOPE TREE",
       "title": "Not resident Agents. A WorkScope tree.",
-      "lede": "agent_v1 separates identity, waiting, and context: an AgentInstance owns a thread, a WorkScope owns waiting, budget, and delivery, and a TaskStage lives for one stage. spawn, handoff, and workflow all write into the same JSONL and all first pass agent_v1_multi_agent_gate, which starts off."
+      "lede": "agent_v1 separates identity, waiting, and context: an AgentInstance owns a thread, a WorkScope owns waiting, budget, and delivery, and a TaskStage lives for one stage. AgentV2 is a second opt-in profile: TeamDriver runs several TaskStages concurrently under TeamPolicy, and Team, Message, Discussion, Blackboard, and WorkspaceWriteLease all land in the same v15 JSONL. With gates off, AgentV1's single Running stage is still the default."
     },
     "explorer": {
-      "title": "Four collaboration topologies; three are new paths",
-      "description": "Choose one. The graph only shows scope / stage / thread relations; effective policy, budget, and boundary are beside it.",
+      "title": "Five topologies: three v1 paths, AgentV2 Team, and read-only legacy",
+      "description": "Choose one. The graph only shows scope / stage / thread / team relations; policy, budget, and boundary are beside it.",
       "modeLabel": "Collaboration mode",
       "resultLabel": "What actually happens",
       "caveatLabel": "Boundary",
@@ -939,7 +947,7 @@ const en: SiteCopy = {
             "The new thread contains only its WorkContract, current tool results, and explicit `ContextMaterialized`; it never sees the parent thread’s raw text. The child scope’s terminal result is delivered once; `TaskResultDelivered` is also the ToolResult for the parent’s spawn call.",
             "`agent_v1_multi_agent_gate` is off by default, so the default assistant loses spawn_agent. When enabled, spawn_targets still only names researcher; `effective_policy` intersects the new policy with the parent."
           ],
-          "caveat": "No parallel writes: one Session has at most one Running TaskStage; multiple spawns in one response are rejected as a batch. Defaults: depth 3, 8 AgentInstances per Turn.",
+          "caveat": "AgentV1 has no parallel writes: one Session has at most one Running TaskStage; multiple spawns in one response are rejected as a batch. Defaults: depth 3, 8 AgentInstances per Turn. AgentV2 concurrency is covered by the Team mode.",
           "evidence": [
             "agent-gates",
             "spawn-committed",
@@ -1053,13 +1061,83 @@ const en: SiteCopy = {
             "WorkflowDef is still static Sequential / Loop (built-in research_summary). Each node gets a new AgentInstance / thread / child WorkScope; its policy is intersected through effective_policy with the initiating stage.",
             "A node failure is fail-fast; only a terminal WorkflowRun delivers its final result back to the initiating Task once via TaskResultDelivered and settles its budget."
           ],
-          "caveat": "Not an arbitrary DAG and not an LLM planner. multi_agent_gate is off by default; WorkflowRun itself calls no model and is not an AgentInstance.",
+          "caveat": "In AgentV1 this is not an arbitrary DAG and not an LLM planner; AgentV2 Team does not reuse this workflow scheduler. multi_agent_gate is off by default; WorkflowRun calls no model and is not an AgentInstance.",
           "evidence": [
             "agent-gates",
             "workflow-started",
             "workflow-advanced",
             "workflow-builtin",
             "effective-policy"
+          ]
+        },
+        {
+          "id": "team",
+          "label": "AgentV2 Team",
+          "badge": "v2 gate off by default",
+          "badgeTone": "warn",
+          "summary": "AgentV2's TeamDriver runs several TaskStages concurrently inside one Turn; Team, Message, Discussion, Blackboard, and the write lease all live in the same reducer.",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "lead",
+              "label": "lead stage · TeamDriver",
+              "tone": "model"
+            },
+            {
+              "id": "team",
+              "label": "Team · channel / discussion",
+              "tone": "human"
+            },
+            {
+              "id": "workers",
+              "label": "worker stages × N · concurrent",
+              "tone": "neutral"
+            },
+            {
+              "id": "lease",
+              "label": "WorkspaceWriteLease",
+              "tone": "warn"
+            }
+          ],
+          "edges": [
+            {
+              "from": "lead",
+              "to": "team",
+              "label": "form_team / invite_agent",
+              "kind": "call"
+            },
+            {
+              "from": "team",
+              "to": "workers",
+              "label": "bounded concurrency",
+              "kind": "call"
+            },
+            {
+              "from": "workers",
+              "to": "lease",
+              "label": "writer tools · acquire",
+              "kind": "state"
+            },
+            {
+              "from": "team",
+              "to": "workers",
+              "label": "messages / vote / blackboard",
+              "kind": "data"
+            }
+          ],
+          "bullets": [
+            "`agent_v2_collective_gate` is off by default; after `/setting agent.agent_v2_collective_gate on`, `/new` creates `agent_v2` (use `/new --agent-v1` to go back explicitly). The profile is fixed at creation and an existing AgentV1 Session never migrates.",
+            "`TeamDriver` runs concurrent TaskStages within TeamPolicy (defaults: max_members 8, max_concurrent_agents 4); every state change still goes through the one ControlRecord sequence—a single control writer and concurrent execution are separate concerns.",
+            "Team / Channel / Message / DiscussionRound / Vote / TeamDecision / Blackboard and WorkspaceWriteLease are driven by new control-plane tools; cross-thread content still enters only through explicit boundary material.",
+            "Writer tools first acquire the workspace write lease; a busy lease puts the stage in durable `Waiting(WorkspaceWriteLease)`, and release or crash-reopen restores the pending Approved tool."
+          ],
+          "caveat": "Still one process: no cross-process / network Agents, MCP/A2A, or resident daemon. In the real evaluation 18/18 completed, but median latency was still +24.1%～29.4% versus baseline, so the value gate failed and AgentV2 stays opt-in.",
+          "evidence": [
+            "agent-v2-gate",
+            "collective-types",
+            "team-driver",
+            "write-lease",
+            "collective-record"
           ]
         },
         {
@@ -1186,14 +1264,21 @@ const en: SiteCopy = {
         {
           "kind": "WorkflowNode",
           "rule": "new child WorkScope / Worker thread per node; also target ∩ predecessor ∩ TurnGate."
+        },
+        {
+          "kind": "AgentV2 Team",
+          "rule": "TeamPolicy caps members / concurrency / rounds / messages / write lease; members still intersect their parent policy and cannot widen it."
         }
       ],
-      "caveat": "`agent_v1_multi_agent_gate` is off by default and first strips spawn_agent / transfer_to_agent / run_workflow; with `agent_v1_writer_gate` off it grants no writer tools. Legacy effective_tools and can_delegate no longer serve the new path.",
+      "caveat": "`agent_v1_multi_agent_gate` is off by default and strips spawn_agent / transfer_to_agent / run_workflow; with `agent_v1_writer_gate` off it grants no writer tools. AgentV2 adds a TeamPolicy layer and freezes per-role model_binding into the policy snapshot.",
       "evidence": [
         "effective-policy",
         "agent-gates",
         "agent-registry",
-        "control-plane"
+        "control-plane",
+        "agent-v2-gate",
+        "collective-types",
+        "model-binding"
       ]
     },
     "limits": {
@@ -1215,9 +1300,14 @@ const en: SiteCopy = {
           "note": "max_handoffs"
         },
         {
-          "value": "1",
-          "label": "Running TaskStage at a time",
-          "note": "serialized per Session"
+          "value": "1 / 4",
+          "label": "concurrent TaskStages (V1 / V2)",
+          "note": "V1 serial; TeamPolicy default 4"
+        },
+        {
+          "value": "8 / 16",
+          "label": "Team members / messages per round",
+          "note": "TeamPolicy defaults"
         },
         {
           "value": "48",
@@ -1226,26 +1316,28 @@ const en: SiteCopy = {
         },
         {
           "value": "off",
-          "label": "multi-agent gate default",
-          "note": "AC-21 recommends keeping it off"
+          "label": "AgentV2 gate default",
+          "note": "value gate failed; stays opt-in"
         }
       ],
-      "note": "TurnLimits freeze on the Turn; budget, steps, and deadline follow the WorkScope BudgetLedger / TaskPolicy. The default agent_v1 deadline is unset.",
+      "note": "Limits freeze in the Turn's TurnLimits / TeamPolicy; budget, steps, and deadline follow the WorkScope BudgetLedger / TaskPolicy. The default AgentV1 deadline is unset.",
       "evidence": [
         "turn-limits",
         "agent-gates",
         "config-defaults",
-        "ac21-record"
+        "ac21-record",
+        "collective-types",
+        "collective-record"
       ]
     },
     "stateMachine": {
       "title": "The TaskStage state machine: Waiting is not the end",
-      "body": "`TaskStageStatus` has eight values. Waiting carries a `wait_reason` (Children / Approval / Answer / ToolReconcile / WorkspaceQuarantine), and `HandedOff` ends a stage without a result. The nine-value legacy AgentTaskStatus is for reading old logs only.",
+      "body": "`TaskStageStatus` has eight values. Waiting carries a `wait_reason` (Children / Approval / Answer / ToolReconcile / WorkspaceQuarantine / Message / DiscussionRound / WorkspaceWriteLease), and `HandedOff` ends a stage without a result. AgentV1 runs serially; AgentV2's TeamDriver runs concurrency bounded by TeamPolicy. The nine-value legacy AgentTaskStatus is for reading old logs only.",
       "note": "The full table is TASK_STAGE in `agent-state::execution::state`; Queued only goes to Running / Cancelled, and a terminal state never changes.",
       "evidence": [
         "task-stage-transitions",
         "task-stage",
-        "task-status"
+        "collective-types"
       ]
     }
   },
@@ -1258,7 +1350,7 @@ const en: SiteCopy = {
     },
     "persistence": {
       "title": "Write and open: three protocols",
-      "description": "A Session has three key paths: the writer gate, the agent_v1 ControlRecord reduction, and opening under an execution profile. Opening is not resume.",
+      "description": "A Session has three key paths: the writer gate, the ControlRecord reduction shared by agent_v1 / agent_v2, and opening under an execution profile. Opening is not resume.",
       "tabLabel": "Choose a flow",
       "panels": [
         {
@@ -1429,7 +1521,7 @@ const en: SiteCopy = {
             ]
           },
           "bullets": [
-            "A `ControlRecord` has transition_id, command_key, cause, turn_id, source_stage_id, context_thread_id, and changes. `TurnRootStarted` / `SpawnCommitted` / `HandoffCommitted` / `WorkflowStarted` / `WorkflowAdvanced` / `TaskResultDelivered` are variants of those changes.",
+            "A `ControlRecord` has transition_id, command_key, cause, turn_id, source_stage_id, context_thread_id, and changes. `TurnRootStarted` / `SpawnCommitted` / `HandoffCommitted` / `WorkflowStarted` / `WorkflowAdvanced` / `TaskResultDelivered` are variants of those changes; AgentV2's `CreateTeam` / `PostTeamMessage` / `CastTeamVote` / `AcquireWorkspaceWriteLease` go through the same record.",
             "`commit_control` re-reads the latest log, replays and runs `validate_state`, then appends only that record inside the writer gate; `control_command` is a rebuildable (command_key → transition) idempotency index.",
             "A retry with the same key and digest returns the old result (Duplicate); the same key with a different payload is Conflict. The reducer never applies half of a changes list."
           ],
@@ -1437,7 +1529,9 @@ const en: SiteCopy = {
             "control-record",
             "control-reducer",
             "control-journal",
-            "control-command"
+            "control-command",
+            "collective-types",
+            "write-lease"
           ]
         },
         {
@@ -1524,9 +1618,9 @@ const en: SiteCopy = {
             ]
           },
           "bullets": [
-            "`decide_profile` compares the JSONL header with SQLite’s execution_profile first: missing in both is legacy; a mismatch, a one-sided agent_v1 claim, or a header-less mix fails closed.",
+            "`decide_profile` compares the JSONL header with SQLite’s execution_profile first (legacy / agent_v1 / agent_v2): a mismatch, a one-sided claim, or a mixed write fails closed.",
             "Legacy goes through `open_legacy_read_only`: no lease, no projection repair, no normalization writes, only a read-only in-memory index; every mutating entrypoint returns NotSupported before writing.",
-            "`agent_v1` goes through `open_agent_v1_control`: replay ControlRecord from JSONL, validate state, then build DomainState. Opening normalizes only; it never auto-resumes or calls the model."
+            "`agent_v1` / `agent_v2` go through the control opener: replay control records from JSONL, validate state, then build DomainState. Opening normalizes only; it never auto-resumes or calls the model."
           ],
           "evidence": [
             "profile-decision",
@@ -1545,7 +1639,7 @@ const en: SiteCopy = {
         "jsonl": {
           "title": "JSONL event log",
           "tag": "authoritative",
-          "body": "`sessions/<workspace>/<session>/events.jsonl` holds the full event sequence and ControlRecord. Sequence is the only ordering key."
+          "body": "`sessions/<workspace>/<session>/events.jsonl` holds the full event sequence and ControlRecord (format v15). Sequence is the only ordering key."
         },
         "sqlite": {
           "title": "SQLite",
@@ -1556,7 +1650,7 @@ const en: SiteCopy = {
       "rows": [
         {
           "label": "Owns",
-          "jsonl": "Turn / WorkScope / TaskStage / Tool / Plan ... events and ControlRecord",
+          "jsonl": "Turn / WorkScope / TaskStage / Team / Message / Tool / Plan ... events and ControlRecord",
           "sqlite": "session metadata, writer lease / epoch, dedupe, execution_profile, control_command"
         },
         {
@@ -1580,18 +1674,19 @@ const en: SiteCopy = {
           "sqlite": "agent-storage::SqliteSessionManager / Projection"
         }
       ],
-      "note": "SQLite schema v5 has no Turn / TaskStage / WorkScope state tables; execution_profile is Session metadata and control_command is an idempotency query cache. Do not read last_seq as an independent execution-state copy.",
+      "note": "SQLite schema v5 has no Turn / TaskStage / WorkScope / Team state tables; execution_profile is Session metadata and control_command is an idempotency query cache. Do not read last_seq as an independent execution-state copy.",
       "evidence": [
         "jsonl-store",
         "sqlite-schema",
         "control-command",
         "session-profile",
-        "writer-commit"
+        "writer-commit",
+        "collective-types"
       ]
     },
     "event": {
       "title": "The skeleton of an event",
-      "body": "An event is not a “chat message”. It binds correlation IDs, visibility, time, and typed ContentItems; in agent_v1 a context_thread_id says which thread’s Viewer may see a record, and a ControlRecord is the atomic payload of control state.",
+      "body": "An event is not a “chat message”. It binds correlation IDs, visibility, time, and typed ContentItems; in agent_v1 / agent_v2 a context_thread_id says which thread’s Viewer may see a record, and a ControlRecord is the atomic payload of control state (JSONL format v15).",
       "fields": [
         {
           "name": "event_id · sequence",
@@ -1622,7 +1717,7 @@ const en: SiteCopy = {
           "description": "Unique inside the Session; a repeated submission during recovery hits it and writes no new line."
         }
       ],
-      "note": "Full auditing lives in the event stream; log level is not an operation audit. `/trace`, `/failures`, and `/recovery` are diagnostics over current events / in-memory reports. An agent_v1 Turn no longer writes TurnLifecycle.",
+      "note": "Full auditing lives in the event stream; log level is not an operation audit. `/trace`, `/failures`, `/recovery`, `/team`, `/messages`, and `/cost` are diagnostics over current events / in-memory reports. An agent_v1 / agent_v2 Turn no longer writes TurnLifecycle.",
       "evidence": [
         "event-envelope",
         "event-kinds",
@@ -1631,8 +1726,8 @@ const en: SiteCopy = {
     },
     "vocabulary": {
       "title": "23 event kinds, still one ledger",
-      "body": "The enum defines the runtime’s vocabulary. The newest member, `ControlRecord`, is the agent_v1 control envelope: its ContentItem is a ControlRecord and its changes can be TurnRootStarted, SpawnCommitted, HandoffCommitted, WorkflowStarted, WorkflowAdvanced, TaskResultDelivered, and so on.",
-      "note": "Source: the `EventKind` enum at baseline e37e5a5. ContentItem has more variants than event kinds; legacy TurnLifecycle / TaskLifecycle remain readable, but a new agent_v1 Turn does not write them.",
+      "body": "The enum still has 23 event kinds. `ControlRecord` is the shared agent_v1 / agent_v2 control envelope: its changes can be TurnRootStarted, SpawnCommitted … TaskResultDelivered, or AgentV2's CreateTeam, PostTeamMessage, CastTeamVote, AcquireWorkspaceWriteLease, and so on. AgentV2 adds no EventKind.",
+      "note": "Source: the `EventKind` enum at baseline f44cdcd. ContentItem has more variants than event kinds; legacy TurnLifecycle / TaskLifecycle remain readable, but a new agent_v1 / agent_v2 Turn does not write them.",
       "evidence": [
         "event-kinds"
       ]
@@ -1645,12 +1740,16 @@ const en: SiteCopy = {
           "body": "A ControlRecord’s changes reduce atomically, but JSONL append and SQLite projection are still two steps; a failed projection can stay stale. External tool side effects are outside that boundary too."
         },
         {
-          "title": "Legacy is read-only and cannot be mixed",
-          "body": "The new build cannot continue an old Session: no writer lease, no normalization. There is no automatic migration of old Task / TaskBrief; use /new for an agent_v1 Session, and roll back only with the pre-upgrade backup."
+          "title": "Legacy is read-only; profile never switches",
+          "body": "The new build cannot continue an old Session: no writer lease, no normalization. AgentV1 does not auto-migrate to AgentV2; the profile is fixed at creation. Use /new for a new profile, and roll back only with the pre-upgrade backup."
         },
         {
-          "title": "Multi-agent still defaults off",
-          "body": "Phase 8 is a technical cutover only: G8 is still unsigned and AC-21 found no reliable benefit, so the writer / multi-agent / budget gates default to false."
+          "title": "AgentV2 is still opt-in",
+          "body": "`agent_v2_collective_gate` defaults to false. The real-provider evaluation completed 18/18 but median latency was still +24.1%–29.4% over baseline; the value gate failed, so AgentV1 remains the default and its three gates are also off."
+        },
+        {
+          "title": "AgentV2 concurrency serializes through a write lease",
+          "body": "TeamDriver allows several concurrent TaskStages, but writer tools first take the WorkspaceWriteLease; a busy lease persists Waiting(WorkspaceWriteLease). The writer boundary is still one; read/network and cross-process isolation are not promised."
         },
         {
           "title": "The writer gate has a platform requirement",
@@ -1667,7 +1766,11 @@ const en: SiteCopy = {
         "ac21-record",
         "profile-decision",
         "process-domain",
-        "workspace-quarantine"
+        "workspace-quarantine",
+        "agent-v2-gate",
+        "collective-record",
+        "collective-types",
+        "write-lease"
       ]
     }
   },
@@ -1680,7 +1783,7 @@ const en: SiteCopy = {
     },
     "gates": {
       "title": "Five gates, five jobs",
-      "description": "The first two decide the Turn’s capability and context, the third decides whether one call needs a human, and the last limits execution itself.",
+      "description": "From workspace trust and profile gates to frozen policy, approval, and execution isolation—each layer has one job.",
       "items": [
         {
           "number": "01",
@@ -1694,19 +1797,21 @@ const en: SiteCopy = {
         {
           "number": "02",
           "title": "Session profile and gates",
-          "body": "A new Session’s execution_profile is `agent_v1` and fixed at creation. `agent_v1_writer_gate`, `agent_v1_multi_agent_gate`, and `agent_v1_budget_gate` all default to false: before freezing TaskPolicy they strip writer and collaboration tools.",
-          "limit": "A gate is not per-call authorization; with all three gates off by default, a new agent_v1 Session keeps Read / web_search only.",
+          "body": "`execution_profile` is fixed at creation to legacy / agent_v1 / agent_v2. `agent_v2_collective_gate` and the three AgentV1 gates default to false; after enabling the v2 gate, `/new` defaults to `agent_v2` and `/new --agent-v1` explicitly goes back. Gates trim tools and capability before freezing TaskPolicy.",
+          "limit": "A gate is not per-call authorization; with default gates off, a new agent_v1 Session keeps Read / web_search only.",
           "evidence": [
             "session-profile",
             "agent-gates",
-            "writer-gate-filter"
+            "writer-gate-filter",
+            "agent-v2-gate",
+            "agent-v2-default"
           ]
         },
         {
           "number": "03",
           "title": "Agent capability and frozen policy",
           "body": "`AgentDefinition` instructions / tools / collaboration upper bounds freeze into InstancePolicy first; `effective_policy` then intersects with the parent TaskPolicy and TurnGate. The full TaskPolicy is persisted on the TaskStage and is never recomputed on resume.",
-          "limit": "Not an OS permission domain; no per-agent file, network, or credential space. `AgentDefinition.model` is still not consumed.",
+          "limit": "Not an OS permission domain; no per-agent file, network, or credential space. Old `AgentDefinition.model` is still unused; AgentV2 per-role routing exists only through `model_binding` / `model_cards`.",
           "evidence": [
             "effective-policy",
             "turn-gate",
@@ -1716,7 +1821,7 @@ const en: SiteCopy = {
         {
           "number": "04",
           "title": "Call approval",
-          "body": "`ToolCatalog::decide_call`, the approval policy, and the durable tool state machine. Production defaults to `Approval::confined()`; every valid Bash call asks, never auto-approved from an AST. `ask_all_approvals` switches every side-effect tool to asking.",
+          "body": "`ToolCatalog::decide_call`, the approval policy, and the durable tool state machine. Production defaults to `Approval::confined()`; every valid Bash call asks, never auto-approved from an AST. `ask_all_approvals` switches every side-effect tool to asking. AgentV2's multiple pending batches share one approval queue.",
           "limit": "Does not grant extra authority and is not a sandbox; approval has no expiry time today.",
           "evidence": [
             "approval-confined",
@@ -1727,7 +1832,7 @@ const en: SiteCopy = {
         {
           "number": "05",
           "title": "Execution isolation",
-          "body": "Read / Write path fences, Bash working-directory boundary, environment allowlist, timeouts, output limits, process-group cleanup, plus Seatbelt / Landlock write restrictions where available. Under the writer gate, Bash also uses a cgroup v2 process domain and QuiescenceConfirmed.",
+          "body": "Read / Write path fences, Bash working-directory boundary, environment allowlist, timeouts, output limits, process-group cleanup, plus Seatbelt / Landlock write restrictions where available. Under the writer gate, Bash also uses a cgroup v2 process domain and QuiescenceConfirmed. AgentV2 writer tools first take the WorkspaceWriteLease and wait when it is busy.",
           "limit": "The OS sandbox restricts writes only and depends on a backend; reads and network are not isolated. Writer-gated Bash fails closed without cgroup v2.",
           "evidence": [
             "sandbox",
@@ -1739,7 +1844,7 @@ const en: SiteCopy = {
     },
     "tools": {
       "title": "Only four catalog tools",
-      "description": "They enter ToolCatalog with approval decisions and ToolExecution lifecycles. Visibility still depends on TaskPolicy; with all three gates off by default, a new agent_v1 Session keeps Read and web_search only.",
+      "description": "They enter ToolCatalog with approval decisions and ToolExecution lifecycles. Visibility still depends on TaskPolicy; with the default four gates off, a new agent_v1 Session keeps Read and web_search only.",
       "constraintsLabel": "Key constraints",
       "items": [
         {
@@ -1807,7 +1912,7 @@ const en: SiteCopy = {
     },
     "control": {
       "title": "Control plane is not a catalog tool",
-      "body": "The model can see these tools too, but they either commit domain events or return a TaskOutcome to StepExecutor. They create no ToolInvoker / ToolExecution record. v1.1 adds spawn_agent and run_workflow and puts them in TaskPolicy as well.",
+      "body": "The model can see these tools too, but they either commit domain events or return a TaskOutcome to StepExecutor. They create no ToolInvoker / ToolExecution record. AgentV1 has three collaboration tools (spawn_agent / transfer_to_agent / run_workflow); AgentV2 adds 14 collective tools, trimmed by TeamPolicy and per-role permissions.",
       "groups": [
         {
           "label": "agent_v1 collaboration",
@@ -1815,6 +1920,25 @@ const en: SiteCopy = {
             "spawn_agent",
             "transfer_to_agent",
             "run_workflow"
+          ]
+        },
+        {
+          "label": "AgentV2 collective",
+          "names": [
+            "form_team",
+            "invite_agent",
+            "send_message",
+            "ack_messages",
+            "wait_for_team",
+            "open_discussion",
+            "propose",
+            "critique",
+            "cast_vote",
+            "close_discussion",
+            "blackboard_put",
+            "blackboard_get",
+            "blackboard_list",
+            "request_decision"
           ]
         },
         {
@@ -1840,11 +1964,13 @@ const en: SiteCopy = {
           ]
         }
       ],
-      "note": "Control-plane visibility depends on Task kind, mode, tool set, and capability. With multi_agent_gate off, agent_v1 strips the collaboration tools; legacy fork / delegate have no new write path.",
+      "note": "Control-plane visibility depends on profile, Task kind, mode, tool set, TeamPolicy, and capability. AgentV1 collaboration tools are stripped when multi_agent_gate is off; AgentV2 collective tools only appear in the AgentV2 profile with their allow_* permissions; legacy fork / delegate have no new write path.",
       "evidence": [
         "control-plane",
         "agent-gates",
-        "effective-policy"
+        "effective-policy",
+        "agent-v2-gate",
+        "collective-types"
       ]
     },
     "approval": {
@@ -1854,14 +1980,16 @@ const en: SiteCopy = {
         "AwaitingApproval is durable state. A batch decision covers every call in the batch; rejection writes Rejected for all of them. agent_v1 also moves its TaskStage to Waiting(Approval) through a ControlRecord.",
         "After Approved, a claim turns it into Running before Succeeded / Failed; cancellation takes Cancelled or Superseded.",
         "OutcomeUnknown is not terminal; only a human reconcile moves it to Succeeded or Failed, and resume never re-executes it automatically.",
-        "`modified_arguments` is still available in the production API; the agent_v1 entrypoint has no check that blocks it, and an approval binds the decided argument snapshot."
+        "`modified_arguments` is still available in the production API; the agent_v1 entrypoint has no check that blocks it, and an approval binds the decided argument snapshot.",
+        "AgentV2 can make several TaskStages wait for approval at once; the TUI approval queue handles the current batch or all batches. `ask_user_question` stays a durable pause."
       ],
       "boundary": "Approval is a control-flow constraint. When a cancellation during execution or a failed cleanup leaves a state beyond success / failure, it needs a human; under the agent_v1 writer gate it can also enter quarantine.",
       "evidence": [
         "tool-status",
         "tool-transitions",
         "control-plane",
-        "agent-v1-wait"
+        "agent-v1-wait",
+        "collective-types"
       ]
     },
     "nonGuarantees": {
@@ -1872,19 +2000,22 @@ const en: SiteCopy = {
         "Bash read, network, and full resource isolation does not exist; OS write sandbox applies only where a backend is available.",
         "Writer-gated Bash works only with a cgroup v2 process domain; without a backend it fails closed and never falls back to a legacy shell.",
         "Approval has no expiry and no dynamic privilege escalation; Escalation is only a reserved DTO today.",
-        "There is no independent permission domain per Agent and no per-Agent model routing.",
+        "There is no independent permission domain per Agent; optional per-role model binding is not per-agent credential or OS isolation. AgentV2 stays opt-in.",
         "External side effects have no exactly-once or automatic compensation; reconcile is a human operation, and there is no Task-level automatic retry.",
-        "Workspace Trust is a startup gate; revocation usually affects only later launches, not an already running tool."
+        "Workspace Trust is a startup gate; revocation usually affects only later launches, not an already running tool.",
+        "AgentV2's real-provider evaluation completed 18/18, but median latency remains 24.1%–29.4% above baseline; the value gate failed, so it cannot be called the default capability."
       ]
     },
     "policy": {
       "title": "One production-assembly fact",
-      "body": "`App::build_runner` installs one global `SandboxMode::WorkspaceWrite` and ToolCatalog: `Approval::confined()` by default, `Approval::ask_all()` only when `ask_all_approvals` is on. The three agent_v1 gates default to false; there is no per-agent OS sandbox, network ACL, or permission domain.",
+      "body": "`App::build_runner` installs one global `SandboxMode::WorkspaceWrite` and ToolCatalog: `Approval::confined()` by default, `Approval::ask_all()` only when `ask_all_approvals` is on. The three AgentV1 gates and `agent_v2_collective_gate` default to false; optional model_bindings still do not add a per-agent OS sandbox, network ACL, or permission domain.",
       "evidence": [
         "approval-confined",
         "sandbox",
         "trust-store",
-        "agent-gates"
+        "agent-gates",
+        "agent-v2-gate",
+        "model-binding"
       ]
     }
   },
@@ -1905,7 +2036,7 @@ const en: SiteCopy = {
           { id: "select", label: "ContextBuilder::build", tone: "model" },
           { id: "budget", label: "token estimate · input budget", tone: "warn" },
           { id: "summary", label: "high-water → SummaryService", tone: "warn" },
-          { id: "trim", label: "hard overflow → trim oldest (on by default)", tone: "warn" },
+          { id: "trim", label: "hard overflow → trim oldest (context_trim_oldest)", tone: "warn" },
           { id: "request", label: "ChatRequest → LlmTransport", tone: "model" },
           { id: "usage", label: "LlmReply · usage · next think", tone: "commit" },
         ],
@@ -1923,39 +2054,44 @@ const en: SiteCopy = {
         "Input includes events visible in this thread, summary checkpoints, the WorkContract goal / constraints, and failure anchors. In agent_v1, `Shared` means the same thread only, `Task(t)` means the current Task, and `Audit` / `UserOnly` never enter the model.",
         "Context is estimated with cl100k_base plus a safety margin. Hard input budget comes from `context_window - reserved_output - safety_margin`. Tool results are also truncated by token budget.",
         "A high-water mark triggers summarization, which writes a Summary event with `covered_seq` and a system checkpoint. agent_v1 summaries are scoped to a Thread / Task and cannot launder Task(t) private content into a Thread summary; summary `max_tokens=2048`, non-streaming, no tools.",
+        "`agent.max_prompt_tokens` can lower the input budget; `agent.context_trim_oldest` explicitly chooses direct trimming or returning OverBudget for summarization. `SummaryService` shares a 64-entry in-process SummaryCache keyed by context window / safety margin / source-content hash; a hit skips model and usage but still writes a Summary event.",
+        "When a successful tool result exceeds 16 KiB, ArtifactStore writes it content-addressed to `.agent-artifacts/<session>/<sha256>.txt`; the ToolResult keeps only an `[artifact]` header plus up to 4 KiB preview, falling back to inline content on failure.",
       ],
-      evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1", "context-materialized"],
+      evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1", "context-materialized", "summary-cache", "artifact-store"],
     },
     budget: {
       title: "Defaults only describe a starting point",
       items: [
         { value: "65,536", label: "summary_threshold_tokens", note: "a high-water mark, not the hard input budget" },
-        { value: "500,000", label: "max_tokens_per_turn", note: "the agent_v1 root scope token cap; only the budget gate reserves / settles it" },
+        { value: "500,000", label: "max_tokens_per_turn", note: "root scope token cap; only the budget gate reserves / settles it" },
         { value: "48", label: "max_steps", note: "AgentConfig max_steps; once in TaskPolicy it is the per-stage step guard" },
         { value: "40 / 3", label: "tool calls / repeated calls", note: "legacy per-Task counts; agent_v1 stage limits live in TaskPolicy / BudgetLedger" },
         { value: "off", label: "budget gate default", note: "no ReserveUsage / SettleUsage by default" },
+        { value: "opt-in", label: "max_cost_micros_per_turn", note: "reserve / settle cost in the BudgetLedger from ModelCard prices" },
+        { value: "4", label: "max_inflight_per_model", note: "queue cap for concurrent requests to the same provider/model" },
+        { value: "12 / 16 KiB", label: "inbox window", note: "default unacked AgentV2 team messages per model request" },
       ],
-      evidence: ["config-defaults", "budget-ledger", "agent-gates"],
+      evidence: ["config-defaults", "budget-ledger", "agent-gates", "model-card", "cost-usage"],
     },
     providers: {
       title: "Two adapters, one neutral port",
-      description: "The Agent runtime knows ChatRequest / ChatBlock / LlmReply / LlmTransport. HTTP, SSE, and retry details stay inside agent-llm.",
+      description: "The Agent runtime knows ChatRequest / ChatBlock / LlmReply / LlmTransport. HTTP, SSE, and retry details stay inside agent-llm. Optional `model_bindings` / `model_cards` plus `agent.agents.<role>.model_binding` bring per-role routing and prices into the same policy.",
       cards: [
         {
           name: "OpenAI-compatible",
           tag: "Chat Completions",
-          body: "Calls `/chat/completions`; text and function tool calling; streaming and non-streaming share the neutral types.",
+          body: "Calls `/chat/completions`; text and function tool calling; streaming and non-streaming share the neutral types. Cache-capable AgentV2 bindings send `prompt_cache_key` (removed and retried once if a provider rejects it with 400).",
         },
         {
           name: "Anthropic",
           tag: "Messages API",
-          body: "Calls the Messages API through the same port and tool contract. Streaming reasoning deltas can be displayed, but Anthropic reasoning is not persisted into later requests.",
+          body: "Calls the Messages API through the same port and tool contract. Streaming reasoning deltas can be displayed, but Anthropic reasoning is not persisted into later requests. Cache-capable bindings can send `cache_control: ephemeral`.",
         },
       ],
-      port: "App holds an `LlmTransportHandle`; `/protocol` or `/config reload` can swap the concrete adapter at runtime without changing Session message shape. The model is one global active provider / model.",
+      port: "App holds an `LlmTransportHandle`; `/protocol`, `/setting`, or `/config reload` can swap / reload the adapter and model config at runtime without changing Session message shape. Unbound roles use the global active provider/model; `ModelRouter` handles model_bindings routing and fallback.",
       unsupported:
-        "Not covered: image / PDF, extra sampling parameters, Responses API, prompt-cache request controls, per-agent model routing. `AgentDefinition.model` is displayed but not read by execution paths.",
-      evidence: ["llm-port", "llm-handle"],
+        "Not covered: image / PDF, extra sampling parameters, Responses API, and full reasoning playback. Old `AgentDefinition.model` is still display-only; per-role routing goes through `model_binding` and only when a binding is configured.",
+      evidence: ["llm-port", "llm-handle", "model-binding", "model-router", "prompt-cache"],
     },
     retry: {
       title: "Retry belongs to the request, not the Task",
@@ -1972,30 +2108,34 @@ const en: SiteCopy = {
         "Auth failures, ordinary 4xx, timeouts, 3xx (redirects are not followed), and most post-send network errors.",
         "There is no Task-level retry engine; the scheduler does not rerun a whole Task after one model failure.",
       ],
-      note: "So “has retries” does not mean at-least-once or exactly-once; it is a bounded request budget.",
-      evidence: ["llm-retry", "llm-retryable", "llm-stream"],
+      note: "So “has retries” does not mean at-least-once or exactly-once; it is a bounded request budget. The shared retry layer also accumulates RateLimitMetrics (attempts / 429 / retry-after / backoff / final failures); success or a failure with non-zero metrics persists a snapshot in Usage, and `/metrics` prints live + persisted counters.",
+      evidence: ["llm-retry", "llm-retryable", "llm-stream", "rate-limit-metrics"],
     },
     usage: {
       title: "Usage and the budget ledger are not one number",
       items: [
         {
           title: "Turn / Session usage",
-          body: "Aggregates Usage events: main calls, Handoff, Spawn, Workflow nodes, and summaries. Counts are recorded by source; a failed request has no successful reply and therefore no Usage.",
+          body: "Aggregates Usage events: main calls, Handoff, Spawn, Workflow nodes, and summaries. New events can carry model / provider / cost_micros / currency and rate_limit_metrics; a failed request has no successful reply, but non-zero metrics write an unreported Usage.",
         },
         {
           title: "Context usage",
           body: "Takes reported prompt + completion from only the last Main call. It is current context occupancy, not total session consumption. No usage is shown as Unknown, not zero.",
         },
         {
-          title: "Budget ledger",
-          body: "With `agent_v1_budget_gate` on, a call first writes a ReserveUsage reservation (one ControlRecord) and then SettleUsage on reply; unreported usage charges the whole reservation as spent, and an over-report records overspent and terminates the scope.",
+          title: "Budget ledger · cost",
+          body: "With `agent_v1_budget_gate` on, a call first writes a ReserveUsage reservation (one ControlRecord) and then SettleUsage on reply; unreported usage charges the whole reservation as spent, and an over-report records overspent and terminates the scope. `max_cost_micros_per_turn` makes cost a first-class BudgetCap dimension, reserved / settled from ModelCard prices; no price means unknown, never a fabricated 0.",
+        },
+        {
+          title: "Rate-limit and queue metrics",
+          body: "`RateLimitMetrics` tracks requests / attempts / retries / 429 / final failures plus retry-after and backoff time; `ConcurrencyLimitedTransport` adds queued requests, queue wait, and in-flight peak. ModelRouter aggregates per provider/model with queue metrics deduplicated; `/metrics` shows live and persisted snapshots.",
         },
         {
           title: "Known gaps",
-          body: "If a later summary chunk fails, earlier successful chunk usage may not be returned; usage carries no model/provider, request id, retry count, or monetary cost.",
+          body: "If a later summary chunk fails, earlier successful chunk usage may not be returned; model / provider / cost fields are optional and depend on configured ModelCards (cost is unknown without prices). Usage still has no request id or currency summary.",
         },
       ],
-      evidence: ["usage-view", "usage-source", "budget-ledger"],
+      evidence: ["usage-view", "usage-source", "budget-ledger", "rate-limit-metrics"],
     },
   },
   evidence: {
@@ -2047,7 +2187,7 @@ const en: SiteCopy = {
         {
           label: "Unit / state machine",
           title: "Values, transitions, protocols",
-          body: "Inline tests cover transition matrices, claim, writer/cache, replay/normalize, context builder, SSE, approval, plus the agent_v1 control reducer / journal, budget ledger, and policy intersection.",
+          body: "Inline tests cover transition matrices, claim, writer/cache, replay/normalize, context builder, SSE, approval, plus the agent_v1 control reducer / journal, AgentV2 collective reducer, budget ledger, and policy intersection.",
         },
         {
           label: "Integration / interface",
@@ -2057,12 +2197,12 @@ const en: SiteCopy = {
         {
           label: "Properties / invariants",
           title: "proptest",
-          body: "Arbitrary SSE chunking, scheduler choice and budget, replay order and normalization idempotence, JSONL append/sequence/dedupe, SQLite projection ordering and dedupe, plus agent_v1 control replay / budget invariants and workflow advance.",
+          body: "Arbitrary SSE chunking, scheduler choice and budget, replay order and normalization idempotence, JSONL append/sequence/dedupe, SQLite projection ordering and dedupe, plus agent_v1 control replay / budget invariants, workflow advance, and AgentV2 collective random-sequence property / fuzz.",
         },
         {
           label: "Real system boundaries",
           title: "Subprocesses and OS",
-          body: "fault_runner injects open/append/projection/lease faults; PTY interaction; real shell process groups, Landlock / Seatbelt probes, and Linux cgroup v2 writer admission.",
+          body: "fault_runner injects open/append/projection/lease faults and AgentV2 collective scenarios; PTY interaction; real shell process groups, Landlock / Seatbelt probes, Linux cgroup v2 writer admission, and the phase7 rollback drill.",
         },
         {
           label: "Bounded models",
@@ -2075,7 +2215,7 @@ const en: SiteCopy = {
           body: "workspace_dependencies checks allowed crate edges and production acyclicity; provider_isolation is a bounded source scan. They cannot prove every public API boundary.",
         },
       ],
-      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model"],
+      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model", "collective-record"],
     },
     formal: {
       title: "Six bounded models",
@@ -2094,24 +2234,24 @@ const en: SiteCopy = {
       "description": "These are confirmed implementation boundaries and residual issues, not site disclaimers written to sound humble.",
       "items": [
         {
-          "title": "The default is not a writable Agent",
-          "body": "New Sessions default to agent_v1 and the writer / multi-agent / budget gates default to false, leaving Read / web_search only. Writing first needs the writer gate; AC-21 recommends keeping the multi-agent gate off, and G8 is still unsigned."
+          "title": "AgentV2 is opt-in, not the default",
+          "body": "`agent_v2_collective_gate` defaults to false. The real-provider evaluation completed 18/18, but median latency was still 24.1%–29.4% higher than baseline and the value gate failed, so AgentV1 stays the default and its three gates also stay off."
+        },
+        {
+          "title": "Not a distributed multi-agent system",
+          "body": "AgentV2 is still one-process TeamDriver; cross-process / network Agents, MCP/A2A, and a resident daemon are only in TODO. Concurrent writes in one workspace serialize through the team write lease, not cross-host coordination."
+        },
+        {
+          "title": "Cost and model binding depend on configuration",
+          "body": "Without a ModelCard price, cost is unknown; `model_bindings`, `agent.agents`, and the cost cap are opt-in, and unbound roles still use the global transport. Missing provider reporting leaves usage / cost incomplete."
         },
         {
           "title": "The sandbox is partial",
-          "body": "Writer-gated Bash needs a cgroup v2 process domain and fails closed without one instead of falling back to an old shell; the OS write sandbox only restricts writes and depends on a backend. Reads and network are not isolated."
+          "body": "Writer-gated Bash needs a cgroup v2 process domain and fails closed without one; the OS write sandbox only restricts writes and depends on a backend. Reads and network are not isolated."
         },
         {
           "title": "Automatic recovery does not exist",
           "body": "Opening replays control records and rebuilds state; there is no Task-level retry attempt, auto-resume, or automatic rollback."
-        },
-        {
-          "title": "Legacy is read-only and cannot be mixed",
-          "body": "An old Session does not keep running in the new build, and there is no automatic TaskBrief → WorkContract migration. Rolling back to an old binary needs the pre-upgrade backup."
-        },
-        {
-          "title": "Usage / compaction have gaps",
-          "body": "A failed model call has no successful usage; a later summary chunk failure may lose earlier chunks’ usage; on hard overflow, old Turns are trimmed by default, so do not say “always summarize first”."
         },
         {
           "title": "The test contract is incomplete",
@@ -2121,6 +2261,8 @@ const en: SiteCopy = {
       "evidence": [
         "phase8-gate",
         "ac21-record",
+        "collective-record",
+        "agent-v2-gate",
         "profile-decision",
         "process-domain",
         "writer-projection"
@@ -2132,11 +2274,11 @@ const en: SiteCopy = {
       "items": [
         {
           "name": "AgentDefinition.model",
-          "body": "Shown by /agent and nearby surfaces, but execution reads the global LlmTransportHandle; there is no per-Agent model routing."
+          "body": "The old field is still on `AgentDefinition`, but execution reads `model_binding` → `ModelRouter`; `model` is still unused. real per-role routing comes from `agent.agents.<role>.model_binding` / `model.model_bindings`."
         },
         {
-          "name": "Future read-only concurrency",
-          "body": "The design lists bounded read-only concurrency, per-instance budget, and cross-Turn identity as Future Work / product decisions; today there is one Running TaskStage and the WorkScope ledger, with no switch."
+          "name": "distributed MAS / MCP / A2A",
+          "body": "Cross-process / network Agents, MCP/A2A, and resident autonomous Agents are only future items in docs/TODO.md; AgentV2 is single-process, not a distributed system."
         },
         {
           "name": "AttemptReason::Retry / CrashRecovery",
@@ -2158,15 +2300,27 @@ const en: SiteCopy = {
       "items": [
         {
           "label": "README",
-          "body": "Build, configuration, plan gate, persistence, and security contracts."
+          "body": "Build, configuration, /setting, AgentV2 gate, model binding, and security contracts."
         },
         {
           "label": "Current Architecture",
-          "body": "Logical and physical architecture, dependencies, flow sequences, and known limits (note its older audit date)."
+          "body": "Logical and physical architecture, dependencies, flow sequences, and known limits, including the 2026-12-27 Agent Collective v2 addendum."
         },
         {
           "label": "Multi-Agent design v1.1",
           "body": "Target design for AgentInstance / WorkScope / TaskStage and ControlRecord; implementation details follow ADR 0002–0007 and source."
+        },
+        {
+          "label": "Agent Collective v2 operations",
+          "body": "How to enable AgentV2, model_binding / model_cards, team protocol tools, observability, and evaluation."
+        },
+        {
+          "label": "ADR 0008 · Agent Collective v2",
+          "body": "Team / Message / Discussion / Blackboard / write lease / cost governance and the single-process concurrency boundary."
+        },
+        {
+          "label": "Phase 6 record · 2026-12-27",
+          "body": "Real-provider evaluation: 18/18 completed, but median latency was still 24.1%–29.4% higher and the value gate failed."
         },
         {
           "label": "Phase 8 gate report · 2026-12-27",
@@ -2181,11 +2335,15 @@ const en: SiteCopy = {
           "body": "Legacy read-only, migration backup, and rollback flow."
         },
         {
+          "label": "Phase 7 rollback drill",
+          "body": "AgentV2 gate rollback, backup restore, and old-data compatibility drill."
+        },
+        {
           "label": "Review & Refactor · 2026-12-22",
           "body": "An earlier round of review, fixes, and residual issues."
         },
         {
-          "label": "Source at e37e5a5",
+          "label": "Source at f44cdcd",
           "body": "The full Rust code and tests at the pinned commit."
         }
       ]
@@ -2196,13 +2354,13 @@ const en: SiteCopy = {
       index: "09",
       kicker: "READ IT, RUN IT / 运行",
       title: "Run it once, then read it again",
-      lede: "The entry to this runtime is a local CLI, not a service. After installing, finish provider configuration and workspace trust interactively, then start with a short submission. New Sessions default to agent_v1; legacy is read-only.",
+      lede: "The entry to this runtime is a local CLI, not a service. After installing, finish provider configuration and workspace trust interactively, then start with a short submission. With gates off, new Sessions are agent_v1 (legacy is read-only); enabling the AgentV2 gate makes /new default to agent_v2.",
     },
     steps: [
       {
         number: "01",
         title: "Build and install",
-        body: "On a machine with a Rust toolchain, run `make install` from the repo root. It builds a release binary and installs it as `agentcc`.",
+        body: "On a machine with a Rust toolchain, run `make install` from the repo root. It defaults to INSTALL_JOBS=1 (serial release build, safer on low-memory servers) and installs `agentcc`; override with `INSTALL_JOBS=2`, or use `make install-fast` to reuse the workspace release build and install it directly.",
         code: [
           "git clone https://github.com/s1line1/agent-claude-code-rust.git",
           "cd agent-claude-code-rust",
@@ -2227,13 +2385,13 @@ const en: SiteCopy = {
         number: "04",
         title: "Interrupt and repair when needed",
         body: "`Esc` / `Ctrl+C` / `/cancel` can request cancellation of the current Turn. After a restart, opening recovers state first; if you see `OutcomeUnknown`, `/reconcile` before an explicit resume.",
-        note: "All three gates default to false: a default agent_v1 Session keeps Read / web_search only. Writing needs the writer gate; collaboration needs the multi-agent gate. Legacy Fork / Delegation are read-only logs.",
+        note: "All four gates default to false: a default agent_v1 Session keeps Read / web_search only. Writing needs the writer gate; AgentV1 collaboration needs the multi-agent gate. Legacy Fork / Delegation are read-only logs.",
       },
       {
         number: "05",
-        title: "New Sessions default to agent_v1; gates start off",
-        body: "`/new` creates an agent_v1 Session; legacy Sessions open read-only. To enable write tools, set `agent_v1_writer_gate: true` in the `agent` section of the config JSON; add `agent_v1_multi_agent_gate: true` for collaboration and `agent_v1_budget_gate: true` for ledger reservations.",
-        note: "All three gates default to false, and AC-21 recommends keeping the multi-agent gate off; writer-gated Bash also needs a Linux cgroup v2 process domain.",
+        title: "Enable gates with /setting, then switch profile with /new",
+        body: "`/setting` lists whitelisted keys; `/setting <key> <value>` validates, saves atomically, and reloads automatically. Run `/setting agent.agent_v2_collective_gate on`, then `/new` creates AgentV2 by default (`/new --agent-v1` opts out); `/setting agent.agent_v1_writer_gate on` works similarly.",
+        note: "All four gates default to false; both AC-21 and the Phase 6 latency value gate failed, so AgentV2 stays opt-in. Writer-gated Bash still needs a Linux cgroup v2 process domain.",
       },
     ],
     commands: {
@@ -2245,12 +2403,17 @@ const en: SiteCopy = {
         { code: "/model", description: "Open the cross-provider model picker in the TUI; the last entry lets you add a provider." },
         { code: "/protocol", description: "Show or switch this process’s LLM protocol; `/protocol default` clears a temporary override." },
         { code: "/trust", description: "Show trust state; `/trust grant` / `/trust revoke` change the record." },
-        { code: "/new", description: "Create a Session and replace this workspace’s default binding." },
+        { code: "/setting", description: "List whitelisted settings or show one value; `/setting <key> <value>` validates, saves atomically, and auto-reloads." },
+        { code: "/setting agent.agent_v2_collective_gate on", description: "Enable the AgentV2 gate; `/new` then creates agent_v2 by default." },
+        { code: "/team", description: "AgentV2 Team / Messages / Cost panel in the TUI; plain mode prints diagnostics." },
+        { code: "/metrics", description: "Show 429 / retry / queue metrics live and persisted; a scrollable panel in the TUI." },
+        { code: "/new", description: "Create and bind a Session: agent_v2 when its gate is on, otherwise agent_v1; `--agent-v1` / `--agent-v2` override." },
       ],
     },
     notes: [
       "The source repository is private; the commands below assume you already have access. This page is a source reading, not an installation guarantee or security audit. Provider credentials and trust decisions are the user’s responsibility.",
       "The repo has AC-21 8-task × 3-repeat comparison results (`bench/results/ac21-*`), but only for those tasks and deepseek-flash; it is not a general throughput benchmark, and this site does not turn latency or token changes into quality claims.",
+      "AgentV2's Phase 6 real-provider evaluation completed 18/18, but median latency was still 24.1%–29.4% higher than baseline; the value gate failed, so `agent_v2_collective_gate` stays opt-in.",
     ],
     links: {
       title: "Reference files in the repository",
@@ -2266,7 +2429,15 @@ const en: SiteCopy = {
         },
         {
           label: "Phase 8 gate report",
-          body: "G8 still unsigned, AC-21 conclusions, and the three gate defaults.",
+          body: "G8 still unsigned, AC-21 conclusions, and the gate defaults.",
+        },
+        {
+          label: "Agent Collective v2 operations",
+          body: "AgentV2 gates, model binding / cost, Team tools, and /team · /metrics.",
+        },
+        {
+          label: "ADR 0008 · Phase 6 record",
+          body: "Design boundaries for the collective control plane and the failed latency value gate.",
         },
         {
           label: "MIT License",
