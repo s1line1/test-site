@@ -129,7 +129,7 @@ const zh: SiteCopy = {
       {
         number: "02",
         title: "Agent 是冻结策略，WorkScope 才承载等待与预算。",
-        body: "gate 关闭时新 Session 是 `agent_v1`：`AgentInstance` 有身份与 thread，`TaskStage` 是一次执行阶段，`WorkScope` 管等待、交付与预算。打开 `agent_v2_collective_gate` 后，`/new` 默认 `agent_v2`：Team、Channel、Discussion、Blackboard 与 WorkspaceWriteLease 都进入同一份 v15 JSONL，仍只有一个进程。",
+        body: "未开启 `agent_v2_collective_gate`（出厂默认）时，新 Session 是 `agent_v1`：`AgentInstance` 有身份与 thread，`TaskStage` 是一次执行阶段，`WorkScope` 管等待、交付与预算。开启 `agent_v2_collective_gate` 后，`/new` 默认 `agent_v2`：Team、Channel、TeamMessage、DiscussionRound / Vote / TeamDecision、Blackboard 与 WorkspaceWriteLease 都进入同一份 v15 JSONL，仍只有一个进程。",
         evidence: ["agent-v2-gate", "agent-v2-default", "collective-types", "task-stage"],
       },
       {
@@ -141,7 +141,7 @@ const zh: SiteCopy = {
       {
         number: "04",
         title: "审批是状态机，不是弹窗。",
-        body: "`AwaitingApproval` 是持久状态，不是 UI 的临时状态。每一条有效 Bash 调用都要人工批准；只有显式决定才会推动 `Approved → Running → Succeeded/Failed`，`OutcomeUnknown` 只能由人 reconcile。所有 opt-in gate 默认关闭：新 agent_v1 会话默认只读，AgentV2 也要各自过 gate。",
+        body: "`AwaitingApproval` 是持久状态，不是 UI 的临时状态。每一条有效 Bash 调用都要人工批准；只有显式决定才会推动 `Approved → Running → Succeeded/Failed`，`OutcomeUnknown` 只能由人 reconcile。所有 opt-in gate 出厂默认关闭：新 agent_v1 会话默认只读，AgentV2 也要各自过 gate。",
         evidence: ["bash-confirm", "tool-status", "approval-confined"],
       },
       {
@@ -906,7 +906,7 @@ const zh: SiteCopy = {
       "index": "04",
       "kicker": "协作 / WORK SCOPE TREE",
       "title": "不是常驻 Agent，是一棵 WorkScope 树",
-      "lede": "agent_v1 把身份、等待和上下文分开：AgentInstance 有 thread，WorkScope 管等待、预算与交付，TaskStage 只活在一个阶段。AgentV2 是第二个可选 profile：TeamDriver 按 TeamPolicy 有界并发多个 TaskStage，Team、Message、Discussion、Blackboard 与 WorkspaceWriteLease 全写进同一份 v15 JSONL。默认 gate 关闭，仍是 AgentV1 的单 Running stage。"
+      "lede": "agent_v1 把身份、等待和上下文分开：AgentInstance 有 thread，WorkScope 管等待、预算与交付，TaskStage 只活在一个阶段。AgentV2 是另一个 opt-in profile：TeamDriver 按 TeamPolicy 有界并发多个 TaskStage，Team、Channel、TeamMessage、DiscussionRound / Vote / TeamDecision、Blackboard 与 WorkspaceWriteLease 全写进同一份 v15 JSONL。`agent_v2_collective_gate` 出厂默认为 false：未开启时，新 Session 是 AgentV1，同一 Session 至多一个 Running TaskStage；开启后，`/new` 默认创建 AgentV2。"
     },
     "explorer": {
       "title": "五种拓扑：v1 三种、AgentV2 Team、与只读 legacy",
@@ -1087,7 +1087,7 @@ const zh: SiteCopy = {
           "label": "AgentV2 Team",
           "badge": "v2 gate 默认关",
           "badgeTone": "warn",
-          "summary": "AgentV2 的 TeamDriver 在一个 Turn 里并发驱动多个 TaskStage；Team、Message、Discussion、Blackboard 与写租约全在同一个 reducer 里。",
+          "summary": "AgentV2 的 TeamDriver 在一个 Turn 里并发驱动多个 TaskStage；Team、Channel、TeamMessage、DiscussionRound / Vote / TeamDecision、Blackboard 与 WorkspaceWriteLease 全在同一个 reducer 里。",
           "direction": "LR",
           "nodes": [
             {
@@ -1810,7 +1810,7 @@ const zh: SiteCopy = {
           "number": "02",
           "title": "Session profile 与 gate",
           "body": "`execution_profile` 创建后固定为 legacy / agent_v1 / agent_v2。默认 `agent_v2_collective_gate` 与 AgentV1 三个 gate 全 false；打开 v2 gate 后 `/new` 默认 `agent_v2`，可用 `/new --agent-v1` 显式回退。gate 在冻结 TaskPolicy 前裁剪工具与能力。",
-          "limit": "gate 不是 per-call 授权；默认 gate 关闭时新 agent_v1 会话只保留 Read / web_search。",
+          "limit": "gate 不是 per-call 授权；出厂默认 gate 关闭时，新 agent_v1 会话只保留 Read / web_search。",
           "evidence": [
             "session-profile",
             "agent-gates",
