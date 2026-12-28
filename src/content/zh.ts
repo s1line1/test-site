@@ -27,11 +27,11 @@ const zh: SiteCopy = {
     titleLead: "每一步，",
     titleAccent: "都留在案上。",
     description:
-      "把 agent-claude-code-rust 拆回它真正运行的样子：单进程、确定性控制，事件日志作为事实来源。新 Session 默认走 agent_v1——WorkScope 管等待与预算，Thread 管上下文；多 Agent 开关默认关闭。",
+      "把 agent-claude-code-rust 拆回它真正运行的样子：单进程、事件日志作为事实来源。gate 关闭时新 Session 走 agent_v1 的 WorkScope / TaskStage；打开 agent_v2_collective_gate 后，/new 才进入有界并发的 AgentV2 Team。",
     primaryCta: "从一次 Turn 开始",
     traceLabel: "ILLUSTRATIVE TRACE / 01",
     traceTitle: "一次 agent_v1 Turn",
-    traceNote: "示意轨迹；事件名与状态取自 e37e5a5 的控制记录与投影，并非一次真实会话的逐行复刻。",
+    traceNote: "示意轨迹；事件名与状态取自 f44cdcd 的控制记录与投影，并非一次真实会话的逐行复刻。",
     traceRows: [
       {
         seq: "001",
@@ -107,7 +107,7 @@ const zh: SiteCopy = {
       {
         value: "{regularTools} + {controlPlaneTools}",
         label: "工具",
-        hint: "普通 + 控制面；三个 gate 默认关",
+        hint: "普通 + 控制面；四个 gate 默认关",
       },
     ],
     scrollHint: "向下，沿着一次提交读",
@@ -123,25 +123,25 @@ const zh: SiteCopy = {
       {
         number: "01",
         title: "控制权在归约后的状态里，不在模型手里。",
-        body: "`agent_v1` 的 `drive_agent_v1_turn` 从 `OpenedControlWriter` 的持久投影里选可运行 TaskStage；一条 `ControlRecord` 的 changes 由 reducer 全有或全无地应用。模型只负责一次 think，不能直接改控制状态。",
-        evidence: ["control-reducer", "agent-v1-drive", "control-record"],
+        body: "`agent_v1` 的 `drive_agent_v1_turn` 从 `OpenedControlWriter` 的持久投影里选可运行 TaskStage；AgentV2 的 `TeamDriver` 按 TeamPolicy 有界并发驱动多个 TaskStage。一条 `ControlRecord` 的 changes 由 reducer 全有或全无地应用，模型不能直接改控制状态。",
+        evidence: ["control-reducer", "agent-v1-drive", "control-record", "team-driver"],
       },
       {
         number: "02",
         title: "Agent 是冻结策略，WorkScope 才承载等待与预算。",
-        body: "新 Session 默认 `agent_v1`：`AgentInstance` 有身份与 thread，`TaskStage` 是一次执行阶段，`WorkScope` 管等待、交付与预算。所有协作仍在同一进程、同一份 JSONL 里。",
-        evidence: ["agent-instance", "work-scope", "task-stage"],
+        body: "gate 关闭时新 Session 是 `agent_v1`：`AgentInstance` 有身份与 thread，`TaskStage` 是一次执行阶段，`WorkScope` 管等待、交付与预算。打开 `agent_v2_collective_gate` 后，`/new` 默认 `agent_v2`：Team、Channel、Discussion、Blackboard 与 WorkspaceWriteLease 都进入同一份 v15 JSONL，仍只有一个进程。",
+        evidence: ["agent-v2-gate", "agent-v2-default", "collective-types", "task-stage"],
       },
       {
         number: "03",
         title: "JSONL 是事实，SQLite 是索引。",
-        body: "权威状态在事件流里。SQLite（schema v5）保存 Session 元数据、写者租约、去重索引，以及可从日志重建的 control_command 幂等索引；它不承担 Turn/Task/Tool 的独立投影。投影落后可以补，丢了可以重建；两者仍不是同一个事务。",
+        body: "权威状态在 JSONL（format v15）里面。SQLite（schema v5）保存 Session 元数据、写者租约、去重索引，以及可从日志重建的 control_command 幂等索引；它不承担 Turn/Task/Tool 的独立投影。投影落后可以补，丢了可以重建；两者仍不是同一个事务。",
         evidence: ["jsonl-store", "sqlite-schema", "writer-commit"],
       },
       {
         number: "04",
         title: "审批是状态机，不是弹窗。",
-        body: "`AwaitingApproval` 是持久状态，不是 UI 的临时状态。每一条有效 Bash 调用都要人工批准；只有显式决定才会推动 `Approved → Running → Succeeded/Failed`，`OutcomeUnknown` 只能由人 reconcile。三个 gate 默认全关时，新 agent_v1 会话只保留只读工具。",
+        body: "`AwaitingApproval` 是持久状态，不是 UI 的临时状态。每一条有效 Bash 调用都要人工批准；只有显式决定才会推动 `Approved → Running → Succeeded/Failed`，`OutcomeUnknown` 只能由人 reconcile。所有 opt-in gate 默认关闭：新 agent_v1 会话默认只读，AgentV2 也要各自过 gate。",
         evidence: ["bash-confirm", "tool-status", "approval-confined"],
       },
       {
@@ -153,20 +153,20 @@ const zh: SiteCopy = {
       {
         number: "06",
         title: "恢复重建状态，不重放副作用。",
-        body: "打开 `agent_v1` 会话会重放控制记录、校验不变量、重建 DomainState；它不会自动续跑或重放副作用。legacy 会话在此 build 里只读：不拿 lease、不修复投影、不追加事件。",
+        body: "打开 `agent_v1` 或 `agent_v2` 会话都会重放控制记录、校验不变量、重建 DomainState；它不会自动续跑或重放副作用。legacy 会话在此 build 里只读：不拿 lease、不修复投影、不追加事件。",
         evidence: ["profile-decision", "control-reducer", "session-opener", "validate-state"],
       },
     ],
     objects: {
-      title: "八个词，不要混",
-      body: "Session 是事件容器，Turn 是 root WorkScope 的一次提交；WorkScope 管等待与预算，TaskStage 才是一次执行，AgentInstance 与 AgentThread 让协作可以寻址。Tool 也有生命周期，而 ExecutionAttempt 甚至不落盘。",
+      title: "九个词，不要混",
+      body: "Session 是事件容器，Turn 是 root WorkScope 的一次提交；WorkScope 管等待与预算，TaskStage 才是一次执行，AgentInstance 与 AgentThread 让协作可以寻址；AgentV2 再加 Team。Tool 也有生命周期，而 ExecutionAttempt 甚至不落盘。",
       levels: [
         {
           id: "session",
           label: "Session",
           role: "工作区里的事件容器",
           durable: "JSONL header + SQLite profile",
-          note: "`execution_profile` 创建时固定；新 Session 默认 `agent_v1`，legacy 在此 build 里只读。",
+          note: "`execution_profile` 创建时固定；gate 关闭时新 Session 是 `agent_v1`，开启 `agent_v2_collective_gate` 后默认 `agent_v2`，legacy 只读。",
           tone: "neutral",
         },
         {
@@ -210,6 +210,14 @@ const zh: SiteCopy = {
           tone: "neutral",
         },
         {
+          id: "team",
+          label: "Team",
+          role: "AgentV2 的并发协作边界",
+          durable: "控制记录投影",
+          note: "TeamPolicy 限成员 / 并发；写工具先拿 WorkspaceWriteLease，忙则 Waiting(WorkspaceWriteLease)。",
+          tone: "warn",
+        },
+        {
           id: "tool",
           label: "Tool execution",
           role: "一次工具调用的生命周期",
@@ -228,22 +236,22 @@ const zh: SiteCopy = {
       ],
       attemptLabel: "一个容易忽略的边界",
       attemptNote:
-        "`ExecutionAttempt` 的恢复元数据仍不落盘；`agent_v1` 也没有 Task 级自动重试。不要把控制记录的 replay 听成“能自动续跑”。",
+        "`ExecutionAttempt` 的恢复元数据仍不落盘；`agent_v1` / `agent_v2` 也没有 Task 级自动重试。不要把控制记录的 replay 听成“能自动续跑”。",
     },
     not: {
       title: "名字不会让它变成别的东西",
       items: [
-        "不是默认的一组多 Agent：spawn / handoff / workflow 都被默认关闭的 gate 挡住；也没有 Agent 间 RPC、mailbox 或常驻 Worker。",
+        "不是默认的并发多 Agent：`agent_v2_collective_gate` 默认关闭；即使开启 AgentV2，也只是单进程 TeamDriver 的有界并发，不是跨进程 / 网络 Agent、MCP/A2A 或常驻 daemon。",
         "不是通用 Durable Execution：没有自动重试、补偿或 exactly-once 外部副作用。",
         "不是完整 OS 沙箱：OS 写隔离可用才生效；读与网络不在 Bash 沙箱内。",
-        "不是每 Agent 一套模型：当前模型路由来自全局 transport；`AgentDefinition.model` 没被消费。",
+        "不是默认异构模型：只有配置 `model_bindings` / `model_cards` / `agent.agents.<role>.model_binding` 才启用 per-role 路由；未绑定角色仍用全局 active provider/model，旧 `AgentDefinition.model` 仍未消费。",
         "不是图引擎：WorkflowRun 只是固定 Sequential / Loop 的确定性控制器，不是 LLM 规划的 DAG。",
       ],
       note: "这些不是“还没想到”，而是当前代码明确不提供的抽象。页面后续逐项展开。",
     },
     snapshot: {
       title: "扫描读数",
-      note: "截至 `e37e5a5` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
+      note: "截至 `f44cdcd` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
       labels: {
         crates: "生产 crate / testkit",
         rustFiles: "Rust 文件",
@@ -287,10 +295,10 @@ const zh: SiteCopy = {
         },
         turn: {
           tag: "用例",
-          body: "`TurnService` 的 `submit_inner` 先看 Session profile：`agent_v1` 走 `submit_agent_v1_inner`，新 Session 默认如此；legacy Session 只有只读入口。`SessionRuntime` 负责选 JSONL、SQLite、opener 与 writer。",
+          body: "`TurnService` 先看 Session profile：`agent_v1` 走 `submit_agent_v1_inner`，`agent_v2` 走 TeamDriver 的 collective turn；`agent_v2_collective_gate` 默认关闭，关闭时新 Session 仍是 `agent_v1`。`SessionRuntime` 负责选 JSONL、SQLite、opener 与 writer。",
           owns: ["Turn 用例", "profile 与 gate", "Session 装配"],
-          boundary: "同 Session 的 Turn 由 turn_lock 串行；agent_v1 的 Turn 状态从 root WorkScope 投影，不再有独立 TurnLifecycle 写路径。",
-          evidence: ["turn-submit", "turn-lock", "session-profile"],
+          boundary: "同 Session 的 Turn 由 turn_lock 串行；Turn 的状态从 root WorkScope 投影，不再有独立 TurnLifecycle 写路径。",
+          evidence: ["turn-submit", "turn-lock", "session-profile", "agent-v2-gate"],
         },
         host: {
           tag: "运行期端口",
@@ -301,16 +309,16 @@ const zh: SiteCopy = {
         },
         control: {
           tag: "控制内核",
-          body: "`OpenedControlWriter` 把每个必须一起生效的变化写成一条 `ControlRecord`：reducer 先校验不变量，再 apply 完整 changes。`drive_agent_v1_turn` 从归约后的 DomainState 选 TaskStage，不靠内存调度表。",
-          owns: ["ControlRecord", "DomainState 归约", "预算 / 等待 / 关闭"],
-          boundary: "模型只能通过工具调用提议；policy 与状态转换由控制面检查。",
-          evidence: ["control-record", "control-reducer", "agent-v1-drive"],
+          body: "`OpenedControlWriter` 把每个必须一起生效的变化写成一条 `ControlRecord`：reducer 先校验不变量，再 apply 完整 changes。`drive_agent_v1_turn` 从归约后的 DomainState 选 TaskStage；AgentV2 的 `TeamDriver` 按 TeamPolicy 有界并发驱动多个 TaskStage，仍逐条提交控制记录。",
+          owns: ["ControlRecord", "DomainState 归约", "TeamDriver 并发", "预算 / 等待 / 关闭"],
+          boundary: "模型只能通过工具调用提议；policy、TeamPolicy 与状态转换由控制面检查。",
+          evidence: ["control-record", "control-reducer", "agent-v1-drive", "team-driver"],
         },
         orch: {
           tag: "legacy 调度",
-          body: "legacy 路径的 `Orchestrator` 用纯函数 `scheduler::{next_runnable,next_runnable_batch,admit}` 选 AgentTask，再调用 `TaskRunner`。新 Session 默认的 agent_v1 由控制层驱动 TaskStage，不再进入这条并行 Branch 调度。",
+          body: "legacy 路径的 `Orchestrator` 用纯函数 `scheduler::{next_runnable,next_runnable_batch,admit}` 选 AgentTask，再调用 `TaskRunner`。新 Session 的 agent_v1 / agent_v2 由控制层驱动 TaskStage，不再进入这条并行 Branch 调度。",
           owns: ["legacy 选 Task", "准入与预算", "结算与收敛"],
-          boundary: "legacy Session 当前只读；这里的并行 Branch 与默认 120s deadline 只有旧日志 / 测试语义，不是新 Session 的能力。",
+          boundary: "legacy Session 当前只读；这里的并行 Branch 与默认 120s deadline 只有旧日志 / 测试语义，不是 AgentV1/AgentV2 的并发路径。",
           evidence: ["orchestrator-drive", "orchestrator-drive-inner", "scheduler-limits"],
         },
         runner: {
@@ -329,45 +337,45 @@ const zh: SiteCopy = {
         },
         llm: {
           tag: "模型端口",
-          body: "`LlmTransport` 是 contracts 端口；生产适配器是 OpenAI-compatible Chat Completions 与 Anthropic Messages。`LlmTransportHandle` 允许运行中替换 transport。",
-          owns: ["ChatRequest / LlmReply", "SSE 流式适配", "重试与模型发现"],
-          boundary: "只覆盖文本与 function tool calling；模型选择是全局 active provider/model，不是 per-agent。",
-          evidence: ["llm-port", "llm-handle", "llm-retry"],
+          body: "`LlmTransport` 是 contracts 端口；生产适配器是 OpenAI-compatible Chat Completions 与 Anthropic Messages。`LlmTransportHandle` 允许运行中替换 transport；可选的 `ModelRouter` 把 `model.model_bindings` 路由到不同 provider/model（未绑定的角色仍用全局 active provider/model）。",
+          owns: ["ChatRequest / LlmReply", "SSE 流式适配", "重试与模型发现", "可选 model binding"],
+          boundary: "只覆盖文本与 function tool calling；`AgentDefinition.model` 仍未消费，真正的 per-role 路由走 `model_binding`/`ModelRouter`。",
+          evidence: ["llm-port", "llm-handle", "llm-retry", "model-binding", "model-router"],
         },
         tools: {
           tag: "工具面",
           body: "`ToolCatalog` 管普通工具和审批规则；`CommandExecutor` 负责 Bash 的进程组、环境、超时与输出。`ToolExecution` 生命周期写入事件流。",
           owns: ["Read / Write / Bash / web_search", "审批分类", "Bash 执行隔离"],
-          boundary: "控制面工具不在这里；审批也不等于 OS 隔离。writer gate 关闭时，agent_v1 的 TaskPolicy 不会授予写工具。",
-          evidence: ["tool-catalog", "bash-confirm", "command-exec"],
+          boundary: "控制面工具不在这里；审批也不等于 OS 隔离。AgentV2 的写工具要先拿 workspace write lease，忙则进入 Waiting(WorkspaceWriteLease)。",
+          evidence: ["tool-catalog", "bash-confirm", "command-exec", "write-lease"],
         },
         state: {
           tag: "状态",
-          body: "`SessionWriter` 的 `commit_control` 在同一个 writer gate 内 replay → validate → 追加一条 ControlRecord → 更新投影；`SessionOpener` 负责打开、replay、归一化与 restore。legacy 的 `ExecutionStore` 仍是旧路径的内存索引。",
-          owns: ["Session 写入协议", "ControlRecord reducer / journal", "replay / normalization"],
+          body: "`SessionWriter` 的 `commit_control` 在同一个 writer gate 内 replay → validate → 追加一条 ControlRecord（JSONL format v15）→ 更新投影；`SessionOpener` 负责打开、replay、归一化与 restore。legacy 的 `ExecutionStore` 仍是旧路径的内存索引。",
+          owns: ["Session 写入协议", "ControlRecord reducer / journal", "collective 状态归约", "replay / normalization"],
           boundary: "JSONL 先落盘；投影失败不回滚已写入的事件；只有一条 ControlRecord 的全部 changes 才是原子的。",
           evidence: ["writer-commit", "control-reducer", "control-journal", "session-opener"],
         },
         storage: {
           tag: "持久化",
-          body: "`JsonlEventStore` 保存权威事件流；SQLite（schema v5，新增 execution_profile 与 control_command）保存 session meta、writer lease、dedupe、workspace session 与可重建的控制幂等索引。",
+          body: "`JsonlEventStore` 保存权威事件流（format v15）；SQLite（schema v5，含 execution_profile 与 control_command）保存 session meta、writer lease、dedupe、workspace session 与可重建的控制幂等索引。",
           owns: ["JSONL 文件", "SQLite 元数据 / 租约 / 去重", "control_command 幂等索引"],
           boundary: "没有 Turn / Task / Tool 状态表，也没有跨存储事务；control_command 只是派生缓存。",
           evidence: ["jsonl-store", "sqlite-schema", "control-command", "writer-projection"],
         },
         agentdef: {
           tag: "冻结策略",
-          body: "`AgentDefinition` + `AgentRegistry` 给出 assistant 与 researcher 的指令、工具上界、预算与协作上界（`spawn_targets` / `can_handoff_to` / `allowed_workflows`）；唯一交集入口是 `effective_policy`。",
-          owns: ["assistant / researcher 定义", "工具与预算上界", "冻结 InstancePolicy / TaskPolicy"],
-          boundary: "没有 `Agent` trait，也没有每 Agent 一个 Runner；`AgentDefinition.model` 当前未被消费。",
-          evidence: ["agent-registry", "effective-policy"],
+          body: "`AgentDefinition` + `AgentRegistry` 给出 assistant / researcher 的指令、工具上界、预算与协作上界；`agent.agents.<role>` 还能覆盖角色档案，`model_binding` 绑定到可选 ModelRouter。唯一策略交集入口是 `effective_policy`。",
+          owns: ["assistant / researcher 与自定义角色", "工具与预算上界", "冻结 InstancePolicy / TaskPolicy", "角色 model_binding"],
+          boundary: "没有 `Agent` trait，也没有每 Agent 一个 Runner；旧 `AgentDefinition.model` 仍未消费。",
+          evidence: ["agent-registry", "effective-policy", "model-binding"],
         },
         platform: {
           tag: "平台",
-          body: "配置、AppHome、日志、信号、fault hook 与 `WorkspaceTrustStore`。`AgentConfig` 还带三个 opt-in agent_v1 gate 与 `ask_all_approvals`，默认全关。",
-          owns: ["配置与 provider 选择", "gate 与审批模式", "Workspace Trust"],
+          body: "配置、AppHome、日志、信号、fault hook 与 `WorkspaceTrustStore`。`AgentConfig` 带 AgentV1 三个 gate、`agent_v2_collective_gate`、`ask_all_approvals` 等 opt-in 配置，默认全关；`/setting` 白名单可原子修改并自动 reload。",
+          owns: ["配置与 provider 选择", "gate 与审批模式", "Workspace Trust", "`/setting`"],
           boundary: "信任记录不是 per-call 授权，也不替代审批或沙箱。",
-          evidence: ["trust-store", "config-defaults", "agent-gates"],
+          evidence: ["trust-store", "config-defaults", "agent-gates", "agent-v2-gate", "settings-key"],
         },
       },
       runtimeEdges: [
@@ -393,8 +401,8 @@ const zh: SiteCopy = {
       crateNodes: {
         "agent-contracts": {
           tag: "协议",
-          body: "跨 crate DTO、ID、错误、状态枚举、端口，以及 ControlRecord / WorkScope / TaskStage / policy 这些值类型；没有内部依赖。",
-          evidence: ["workspace-cargo", "llm-port", "control-record"],
+          body: "跨 crate DTO、ID、错误、状态枚举、端口，以及 ControlRecord / WorkScope / TaskStage / Team / ModelBinding / policy 这些值类型；没有内部依赖。",
+          evidence: ["workspace-cargo", "llm-port", "control-record", "collective-types"],
         },
         "agent-platform": {
           tag: "基础平台",
@@ -403,13 +411,13 @@ const zh: SiteCopy = {
         },
         "agent-llm": {
           tag: "适配器",
-          body: "OpenAI-compatible 与 Anthropic transport、SSE 解码、重试与模型发现。",
-          evidence: ["llm-retry", "llm-retryable"],
+          body: "OpenAI-compatible 与 Anthropic transport、SSE 解码、重试、模型发现、ModelRouter 与限流/排队指标。",
+          evidence: ["llm-retry", "llm-retryable", "model-router", "rate-limit-metrics"],
         },
         "agent-state": {
           tag: "状态策略",
-          body: "replay、control reducer / journal、budget 校验、normalization、Writer / Opener 与 legacy Workflow 运行态。",
-          evidence: ["writer-commit", "session-opener", "control-reducer"],
+          body: "replay、control reducer / journal、collective 状态归约、budget 校验、normalization、Writer / Opener 与 legacy Workflow 运行态。",
+          evidence: ["writer-commit", "session-opener", "control-reducer", "collective-types"],
         },
         "agent-storage": {
           tag: "持久化实现",
@@ -428,8 +436,8 @@ const zh: SiteCopy = {
         },
         "agent-app": {
           tag: "组合根",
-          body: "App、TurnService、SessionRuntime / SessionHandle、agent_v1 Turn driver、view 与 devtools；装配具体实现。",
-          evidence: ["turn-submit", "agent-v1-drive"],
+          body: "App、TurnService、SessionRuntime / SessionHandle、agent_v1 driver、AgentV2 TeamDriver、artifacts、view 与 devtools；装配具体实现。",
+          evidence: ["turn-submit", "agent-v1-drive", "team-driver"],
         },
         "agent-cli": {
           tag: "入口",
@@ -497,7 +505,7 @@ const zh: SiteCopy = {
       index: "03",
       kicker: "执行 / WITHIN ONE TURN",
       title: "一次 Turn，究竟谁在动",
-      lede: "没有后台 worker 在等你。提交之后，一个 async future 在同一个进程里驱动调度、模型、工具和持久化；停下来的方式，也被写进状态机。",
+      lede: "没有后台 worker 在等你。提交之后，同一进程里驱动模型、工具与持久化：AgentV1 用一个 async future 串行驱动 TaskStage；可选的 AgentV2 TeamDriver 在 TeamPolicy 下并发多个 TaskStage，但每条控制变更仍串行提交。停下来的方式，也被写进状态机。",
     },
     lab: {
       title: "场景实验台",
@@ -898,11 +906,11 @@ const zh: SiteCopy = {
       "index": "04",
       "kicker": "协作 / WORK SCOPE TREE",
       "title": "不是常驻 Agent，是一棵 WorkScope 树",
-      "lede": "agent_v1 把身份、等待和上下文分开：AgentInstance 有 thread，WorkScope 管等待、预算与交付，TaskStage 只活在一个阶段。spawn、handoff、workflow 都在同一份 JSONL 里，而且先过默认关闭的 agent_v1_multi_agent_gate。"
+      "lede": "agent_v1 把身份、等待和上下文分开：AgentInstance 有 thread，WorkScope 管等待、预算与交付，TaskStage 只活在一个阶段。AgentV2 是第二个可选 profile：TeamDriver 按 TeamPolicy 有界并发多个 TaskStage，Team、Message、Discussion、Blackboard 与 WorkspaceWriteLease 全写进同一份 v15 JSONL。默认 gate 关闭，仍是 AgentV1 的单 Running stage。"
     },
     "explorer": {
-      "title": "四种协作拓扑，只有三种是新路径",
-      "description": "选一种。图只画 scope / stage / thread 的关系；有效策略、预算与边界写在旁边。",
+      "title": "五种拓扑：v1 三种、AgentV2 Team、与只读 legacy",
+      "description": "选一种。图只画 scope / stage / thread / team 的关系；有效策略、预算与边界写在旁边。",
       "modeLabel": "协作方式",
       "resultLabel": "实际发生什么",
       "caveatLabel": "边界",
@@ -951,7 +959,7 @@ const zh: SiteCopy = {
             "新 thread 只含自己的 WorkContract、当前工具结果与显式 `ContextMaterialized`；看不到父 thread 原文。子 scope 的终态只交付一次，`TaskResultDelivered` 同时是父 spawn 调用的 ToolResult。",
             "`agent_v1_multi_agent_gate` 默认关闭：默认 assistant 的 spawn_agent 会被裁掉。开启后 spawn_targets 也只有 researcher；新 policy 由 `effective_policy` 与父 policy 求交。"
           ],
-          "caveat": "没有并行写：一个 Session 同时至多一个 Running TaskStage；同一响应里多个 spawn 会整批拒绝。深度默认 3、Turn 内 AgentInstance 上限 8。",
+          "caveat": "AgentV1 没有并行写：一个 Session 同时至多一个 Running TaskStage；同一响应里多个 spawn 会整批拒绝。深度默认 3、Turn 内 AgentInstance 上限 8。AgentV2 的并发见 Team 模式。",
           "evidence": [
             "agent-gates",
             "spawn-committed",
@@ -1065,13 +1073,83 @@ const zh: SiteCopy = {
             "WorkflowDef 仍是静态 Sequential / Loop（内置 research_summary）。每个节点都有新 AgentInstance / thread / child WorkScope；策略按 effective_policy 与发起 stage 求交。",
             "节点失败 fail-fast；只有 WorkflowRun 到达 terminal，才用一次 TaskResultDelivered 把最终结果交回发起 Task，并结算它的预算。"
           ],
-          "caveat": "不是任意 DAG，也不是 LLM planner。默认 multi_agent_gate 关闭；WorkflowRun 本身不调模型，也不算 AgentInstance。",
+          "caveat": "在 AgentV1 中不是任意 DAG，也不是 LLM planner；AgentV2 的 Team 不复用这条 workflow 调度。默认 multi_agent_gate 关闭；WorkflowRun 本身不调模型，也不算 AgentInstance。",
           "evidence": [
             "agent-gates",
             "workflow-started",
             "workflow-advanced",
             "workflow-builtin",
             "effective-policy"
+          ]
+        },
+        {
+          "id": "team",
+          "label": "AgentV2 Team",
+          "badge": "v2 gate 默认关",
+          "badgeTone": "warn",
+          "summary": "AgentV2 的 TeamDriver 在一个 Turn 里并发驱动多个 TaskStage；Team、Message、Discussion、Blackboard 与写租约全在同一个 reducer 里。",
+          "direction": "LR",
+          "nodes": [
+            {
+              "id": "lead",
+              "label": "lead stage · TeamDriver",
+              "tone": "model"
+            },
+            {
+              "id": "team",
+              "label": "Team · channel / discussion",
+              "tone": "human"
+            },
+            {
+              "id": "workers",
+              "label": "worker stages × N · concurrent",
+              "tone": "neutral"
+            },
+            {
+              "id": "lease",
+              "label": "WorkspaceWriteLease",
+              "tone": "warn"
+            }
+          ],
+          "edges": [
+            {
+              "from": "lead",
+              "to": "team",
+              "label": "form_team / invite_agent",
+              "kind": "call"
+            },
+            {
+              "from": "team",
+              "to": "workers",
+              "label": "bounded concurrency",
+              "kind": "call"
+            },
+            {
+              "from": "workers",
+              "to": "lease",
+              "label": "writer tools · acquire",
+              "kind": "state"
+            },
+            {
+              "from": "team",
+              "to": "workers",
+              "label": "messages / vote / blackboard",
+              "kind": "data"
+            }
+          ],
+          "bullets": [
+            "`agent_v2_collective_gate` 默认关闭；用 `/setting agent.agent_v2_collective_gate on` 打开后，`/new` 默认建 `agent_v2`（`/new --agent-v1` 可显式回退）。profile 创建后固定，既有 AgentV1 不会迁移。",
+            "`TeamDriver` 按 TeamPolicy 并发多个 TaskStage（默认 max_members 8、max_concurrent_agents 4）；每条状态变化仍写同一条 ControlRecord 序列——控制单写者与并发执行是两件事。",
+            "Team / Channel / Message / DiscussionRound / Vote / TeamDecision / Blackboard 与 WorkspaceWriteLease 都可由模型经新控制面工具操作；跨 thread 内容仍只能作为显式边界材料进入。",
+            "写工具先获取 workspace write lease；租约忙时 stage 进入持久 `Waiting(WorkspaceWriteLease)`，释放或崩溃重启后恢复 pending Approved 工具。"
+          ],
+          "caveat": "仍是单进程：没有跨进程 / 网络 Agent、MCP/A2A 或常驻 daemon。真实评估 18/18 完成，但延迟中位数相对 baseline 仍 +24.1%～29.4%，价值门禁未过，所以 AgentV2 保持 opt-in。",
+          "evidence": [
+            "agent-v2-gate",
+            "collective-types",
+            "team-driver",
+            "write-lease",
+            "collective-record"
           ]
         },
         {
@@ -1198,14 +1276,21 @@ const zh: SiteCopy = {
         {
           "kind": "WorkflowNode",
           "rule": "每个节点新建 child WorkScope / Worker thread；同样 target ∩ predecessor ∩ TurnGate。"
+        },
+        {
+          "kind": "AgentV2 Team",
+          "rule": "TeamPolicy 限成员 / 并发 / 轮次 / 消息 / 写租约；成员仍按父 policy 求交，不放大权限。"
         }
       ],
-      "caveat": "`agent_v1_multi_agent_gate` 默认关闭，先剥掉 spawn_agent / transfer_to_agent / run_workflow；`agent_v1_writer_gate` 关闭时不会授予写工具。legacy 的 effective_tools 与 can_delegate 不再服务新路径。",
+      "caveat": "`agent_v1_multi_agent_gate` 默认关闭，先剥掉 spawn_agent / transfer_to_agent / run_workflow；`agent_v1_writer_gate` 关闭时不会授予写工具。AgentV2 再叠一层 TeamPolicy，并把 per-role model_binding 冻结进策略快照。",
       "evidence": [
         "effective-policy",
         "agent-gates",
         "agent-registry",
-        "control-plane"
+        "control-plane",
+        "agent-v2-gate",
+        "collective-types",
+        "model-binding"
       ]
     },
     "limits": {
@@ -1227,9 +1312,14 @@ const zh: SiteCopy = {
           "note": "max_handoffs"
         },
         {
-          "value": "1",
-          "label": "同时 Running 的 TaskStage",
-          "note": "单 Session 串行"
+          "value": "1 / 4",
+          "label": "并发 TaskStage（V1 / V2）",
+          "note": "V1 串行；TeamPolicy 默认 4"
+        },
+        {
+          "value": "8 / 16",
+          "label": "Team 成员 / 单轮消息",
+          "note": "TeamPolicy 默认值"
         },
         {
           "value": "48",
@@ -1238,26 +1328,28 @@ const zh: SiteCopy = {
         },
         {
           "value": "off",
-          "label": "multi-agent gate 默认值",
-          "note": "AC-21 建议保持关闭"
+          "label": "AgentV2 gate 默认值",
+          "note": "价值门禁未过，保持 opt-in"
         }
       ],
-      "note": "这些上限随 TurnLimits 冻结在 Turn；预算、步数与 deadline 走 WorkScope 的 BudgetLedger / TaskPolicy，默认 agent_v1 deadline 未设置。",
+      "note": "这些上限随 TurnLimits / TeamPolicy 冻结在 Turn；预算、步数与 deadline 走 WorkScope 的 BudgetLedger / TaskPolicy，默认 AgentV1 deadline 未设置。",
       "evidence": [
         "turn-limits",
         "agent-gates",
         "config-defaults",
-        "ac21-record"
+        "ac21-record",
+        "collective-types",
+        "collective-record"
       ]
     },
     "stateMachine": {
       "title": "TaskStage 状态机：Waiting 不是结束",
-      "body": "`TaskStageStatus` 有 8 个值；Waiting 带 `wait_reason`（Children / Approval / Answer / ToolReconcile / WorkspaceQuarantine），`HandedOff` 是换 stage 的结束但不是 result。legacy 的 9 值 AgentTaskStatus 只用于旧日志只读。",
+      "body": "`TaskStageStatus` 有 8 个值；Waiting 带 `wait_reason`（Children / Approval / Answer / ToolReconcile / WorkspaceQuarantine / Message / DiscussionRound / WorkspaceWriteLease），`HandedOff` 是换 stage 的结束但不是 result。AgentV1 串行，AgentV2 的 TeamDriver 受 TeamPolicy 约束并发。legacy 的 9 值 AgentTaskStatus 只用于旧日志只读。",
       "note": "完整转换表在 `agent-state::execution::state` 的 TASK_STAGE；Queued 只能向 Running / Cancelled，终态之后不可变。",
       "evidence": [
         "task-stage-transitions",
         "task-stage",
-        "task-status"
+        "collective-types"
       ]
     }
   },
@@ -1270,7 +1362,7 @@ const zh: SiteCopy = {
     },
     "persistence": {
       "title": "写入与打开：三条协议",
-      "description": "同一个 Session 有三条关键路径：writer gate、agent_v1 的 ControlRecord 归约，以及先看 execution_profile 的打开流程。打开不是 resume。",
+      "description": "同一个 Session 有三条关键路径：writer gate、agent_v1 / agent_v2 共用的 ControlRecord 归约，以及先看 execution_profile 的打开流程。打开不是 resume。",
       "tabLabel": "选择流程",
       "panels": [
         {
@@ -1441,7 +1533,7 @@ const zh: SiteCopy = {
             ]
           },
           "bullets": [
-            "`ControlRecord` 有 transition_id、command_key、cause、turn_id、source_stage_id、context_thread_id、changes。`TurnRootStarted` / `SpawnCommitted` / `HandoffCommitted` / `WorkflowStarted` / `WorkflowAdvanced` / `TaskResultDelivered` 都是 changes 的变体。",
+            "`ControlRecord` 有 transition_id、command_key、cause、turn_id、source_stage_id、context_thread_id、changes。`TurnRootStarted` / `SpawnCommitted` / `HandoffCommitted` / `WorkflowStarted` / `WorkflowAdvanced` / `TaskResultDelivered` 都是 changes 的变体；AgentV2 的 `CreateTeam` / `PostTeamMessage` / `CastTeamVote` / `AcquireWorkspaceWriteLease` 等仍走同一条记录。",
             "`commit_control` 在 writer gate 内重读最新日志、replay 并 `validate_state`，然后只 append 这一条记录；`control_command` 是 (command_key → transition) 的可重建幂等索引。",
             "同 key 同 digest 的重试返回旧结果（Duplicate）；同 key 不同 payload 是 Conflict。reducer 不会把半条 changes 应用出去。"
           ],
@@ -1449,7 +1541,9 @@ const zh: SiteCopy = {
             "control-record",
             "control-reducer",
             "control-journal",
-            "control-command"
+            "control-command",
+            "collective-types",
+            "write-lease"
           ]
         },
         {
@@ -1536,9 +1630,9 @@ const zh: SiteCopy = {
             ]
           },
           "bullets": [
-            "`decide_profile` 先比较 JSONL header 与 SQLite 的 execution_profile：都缺失是 legacy；不匹配、单边声称 agent_v1 或缺 header 的混写 fail closed。",
+            "`decide_profile` 先比较 JSONL header 与 SQLite 的 execution_profile（legacy / agent_v1 / agent_v2）：不匹配、单边声称或混写一律 fail closed。",
             "legacy 走 `open_legacy_read_only`：不拿 lease、不修 projection、不写 normalization，只恢复只读内存索引；所有 mutate 入口在写前返回 NotSupported。",
-            "`agent_v1` 走 `open_agent_v1_control`：从 JSONL 重放 ControlRecord、validate state 再构建 DomainState。打开只归一化，不自动 resume 或调用模型。"
+            "`agent_v1` / `agent_v2` 走 control opener：从 JSONL 重放控制记录、validate state 再构建 DomainState。打开只归一化，不自动 resume 或调用模型。"
           ],
           "evidence": [
             "profile-decision",
@@ -1557,7 +1651,7 @@ const zh: SiteCopy = {
         "jsonl": {
           "title": "JSONL 事件日志",
           "tag": "权威",
-          "body": "`sessions/<workspace>/<session>/events.jsonl` 保存完整事件序列与 ControlRecord。序号是唯一排序依据。"
+          "body": "`sessions/<workspace>/<session>/events.jsonl` 保存完整事件序列与 ControlRecord（format v15）。序号是唯一排序依据。"
         },
         "sqlite": {
           "title": "SQLite",
@@ -1568,7 +1662,7 @@ const zh: SiteCopy = {
       "rows": [
         {
           "label": "拥有什么",
-          "jsonl": "Turn / WorkScope / TaskStage / Tool / Plan ... 的事件与 ControlRecord",
+          "jsonl": "Turn / WorkScope / TaskStage / Team / Message / Tool / Plan ... 的事件与 ControlRecord",
           "sqlite": "session 元数据、writer lease / epoch、dedupe、execution_profile、control_command"
         },
         {
@@ -1592,18 +1686,19 @@ const zh: SiteCopy = {
           "sqlite": "agent-storage::SqliteSessionManager / Projection"
         }
       ],
-      "note": "SQLite schema v5 里没有 Turn / TaskStage / WorkScope 的状态表；execution_profile 是 Session 元数据，control_command 是幂等查询缓存。不要把 last_seq 误解为独立的执行状态副本。",
+      "note": "SQLite schema v5 里没有 Turn / TaskStage / WorkScope / Team 的状态表；execution_profile 是 Session 元数据，control_command 是幂等查询缓存。不要把 last_seq 误解为独立的执行状态副本。",
       "evidence": [
         "jsonl-store",
         "sqlite-schema",
         "control-command",
         "session-profile",
-        "writer-commit"
+        "writer-commit",
+        "collective-types"
       ]
     },
     "event": {
       "title": "一条事件的骨架",
-      "body": "事件不是“聊天消息”。它把关联 ID、可见性、发生时间与一个或多个有类型的 ContentItem 绑在一起；agent_v1 另由 context_thread_id 决定这条记录可被哪个 thread 的 Viewer 看到，ControlRecord 则是整个控制状态的原子载荷。",
+      "body": "事件不是“聊天消息”。它把关联 ID、可见性、发生时间与一个或多个有类型的 ContentItem 绑在一起；agent_v1 另由 context_thread_id 决定这条记录可被哪个 thread 的 Viewer 看到，ControlRecord 则是整个控制状态的原子载荷（JSONL format v15）。",
       "fields": [
         {
           "name": "event_id · sequence",
@@ -1634,7 +1729,7 @@ const zh: SiteCopy = {
           "description": "同一 Session 内唯一；恢复时重复提交命中它，不产生新行。"
         }
       ],
-      "note": "完整审计靠事件流；日志级别不等于操作审计。`/trace`、`/failures`、`/recovery` 是基于当前事件 / 内存报告的诊断入口。agent_v1 的 Turn 不再另写 TurnLifecycle。",
+      "note": "完整审计靠事件流；日志级别不等于操作审计。`/trace`、`/failures`、`/recovery`、`/team`、`/messages`、`/cost` 是基于当前事件 / 内存报告的诊断入口。agent_v1 / agent_v2 的 Turn 不再另写 TurnLifecycle。",
       "evidence": [
         "event-envelope",
         "event-kinds",
@@ -1643,8 +1738,8 @@ const zh: SiteCopy = {
     },
     "vocabulary": {
       "title": "23 种事件，仍在同一本账",
-      "body": "枚举定义了整个运行时的词汇表。最后加入的 `ControlRecord` 是 agent_v1 的控制信封：它的 ContentItem 是 ControlRecord，changes 可以是 TurnRootStarted、SpawnCommitted、HandoffCommitted、WorkflowStarted、WorkflowAdvanced、TaskResultDelivered 等。",
-      "note": "Source: `EventKind` enum at baseline e37e5a5. ContentItem 的变体比事件类型更多；旧 TurnLifecycle / TaskLifecycle 仍可读，但新 agent_v1 Turn 不写。",
+      "body": "枚举仍是 23 种事件；`ControlRecord` 是 agent_v1 / agent_v2 共用的控制信封，其 changes 可以是 TurnRootStarted、SpawnCommitted…TaskResultDelivered，也可以是 AgentV2 的 CreateTeam、PostTeamMessage、CastTeamVote、AcquireWorkspaceWriteLease 等。AgentV2 没有新增 EventKind。",
+      "note": "Source: `EventKind` enum at baseline f44cdcd. ContentItem 的变体比事件类型更多；旧 TurnLifecycle / TaskLifecycle 仍可读，但新 agent_v1 / agent_v2 Turn 不写。",
       "evidence": [
         "event-kinds"
       ]
@@ -1657,12 +1752,16 @@ const zh: SiteCopy = {
           "body": "ControlRecord 的 changes 原子归约，但 JSONL append 与 SQLite 投影仍是先后两步；投影失败可以留 stale。外部工具副作用更不在这个边界里。"
         },
         {
-          "title": "legacy 只读，不能混写",
-          "body": "新 build 不能继续旧 Session：不拿 writer lease，也不 normalize。没有自动迁移旧 Task / TaskBrief；要用 /new 新建 agent_v1 会话，回退要靠升级前备份。"
+          "title": "legacy 只读，profile 不回退",
+          "body": "新 build 不能继续旧 Session：不拿 writer lease，也不 normalize。AgentV1 不会自动迁移成 AgentV2，profile 创建时固定；换 profile 要用 /new 新建会话，回退要靠升级前备份。"
         },
         {
-          "title": "多 Agent 默认仍关闭",
-          "body": "Phase 8 只是技术 cutover：G8 仍未签，AC-21 实测没有稳定收益，所以 writer / multi-agent / budget 三个 gate 默认 false。"
+          "title": "AgentV2 仍是 opt-in",
+          "body": "`agent_v2_collective_gate` 默认 false。真实 provider 评测 18/18 完成，但延迟中位数仍比 baseline 高 24.1%～29.4%，价值门禁未过，所以默认仍走 AgentV1；AgentV1 的三个 gate 也默认关。"
+        },
+        {
+          "title": "AgentV2 并发靠写租约串行化",
+          "body": "TeamDriver 允许多个 TaskStage 并发，但写工具要先拿 WorkspaceWriteLease；租约忙时持久化 Waiting(WorkspaceWriteLease)，写者边界仍只有一个。读/网络和跨进程隔离不在保证内。"
         },
         {
           "title": "writer gate 有平台前提",
@@ -1679,7 +1778,11 @@ const zh: SiteCopy = {
         "ac21-record",
         "profile-decision",
         "process-domain",
-        "workspace-quarantine"
+        "workspace-quarantine",
+        "agent-v2-gate",
+        "collective-record",
+        "collective-types",
+        "write-lease"
       ]
     }
   },
@@ -1692,7 +1795,7 @@ const zh: SiteCopy = {
     },
     "gates": {
       "title": "五层门，各管一件事",
-      "description": "前两层决定 Turn 的能力与上下文，第三层决定一次调用要不要人同意，最后一层才限制执行本身。",
+      "description": "从 workspace 信任、profile gate、冻结 policy、调用审批到执行隔离，各管一件事。",
       "items": [
         {
           "number": "01",
@@ -1706,19 +1809,21 @@ const zh: SiteCopy = {
         {
           "number": "02",
           "title": "Session profile 与 gate",
-          "body": "新 Session 的 execution_profile 是 `agent_v1` 且创建后不可改。`agent_v1_writer_gate`、`agent_v1_multi_agent_gate`、`agent_v1_budget_gate` 默认全 false：在冻结 TaskPolicy 之前就把写工具与协作工具裁掉。",
-          "limit": "gate 不是 per-call 授权；三个 gate 都默认关闭时，新 agent_v1 会话只保留 Read / web_search。",
+          "body": "`execution_profile` 创建后固定为 legacy / agent_v1 / agent_v2。默认 `agent_v2_collective_gate` 与 AgentV1 三个 gate 全 false；打开 v2 gate 后 `/new` 默认 `agent_v2`，可用 `/new --agent-v1` 显式回退。gate 在冻结 TaskPolicy 前裁剪工具与能力。",
+          "limit": "gate 不是 per-call 授权；默认 gate 关闭时新 agent_v1 会话只保留 Read / web_search。",
           "evidence": [
             "session-profile",
             "agent-gates",
-            "writer-gate-filter"
+            "writer-gate-filter",
+            "agent-v2-gate",
+            "agent-v2-default"
           ]
         },
         {
           "number": "03",
           "title": "Agent 能力与冻结 policy",
           "body": "`AgentDefinition` 的 instructions / tools / 协作上界先冻结为 InstancePolicy，再由 `effective_policy` 与父 TaskPolicy、TurnGate 求交。落在 TaskStage 上的是完整 TaskPolicy，resume 不会重算。",
-          "limit": "不是独立 OS 权限域；没有 per-agent 文件、网络或凭据空间。`AgentDefinition.model` 仍未消费。",
+          "limit": "不是独立 OS 权限域；没有 per-agent 文件、网络或凭据空间。旧 `AgentDefinition.model` 仍未消费；AgentV2 的 per-role 路由只通过 `model_binding` / `model_cards` 配置。",
           "evidence": [
             "effective-policy",
             "turn-gate",
@@ -1728,7 +1833,7 @@ const zh: SiteCopy = {
         {
           "number": "04",
           "title": "调用审批",
-          "body": "`ToolCatalog::decide_call`、审批策略和持久工具状态机。生产默认 `Approval::confined()`；Bash 每条有效调用都 Ask，不能靠 AST 推断自动放行。`ask_all_approvals` 可把所有副作用工具都改为询问。",
+          "body": "`ToolCatalog::decide_call`、审批策略和持久工具状态机。生产默认 `Approval::confined()`；Bash 每条有效调用都 Ask，不能靠 AST 推断自动放行。`ask_all_approvals` 可把所有副作用工具都改为询问。 AgentV2 的多个 pending batch 进入统一审批队列。",
           "limit": "不自动授予额外权限，不等于沙箱；目前没有审批过期时间。",
           "evidence": [
             "approval-confined",
@@ -1739,7 +1844,7 @@ const zh: SiteCopy = {
         {
           "number": "05",
           "title": "执行隔离",
-          "body": "Read / Write 的路径围栏，Bash 的工作目录边界、环境白名单、超时、输出上限、进程组清理，以及可用时的 Seatbelt / Landlock 写限制。writer gate 下 Bash 还经 cgroup v2 进程域与 QuiescenceConfirmed。",
+          "body": "Read / Write 的路径围栏，Bash 的工作目录边界、环境白名单、超时、输出上限、进程组清理，以及可用时的 Seatbelt / Landlock 写限制。writer gate 下 Bash 还经 cgroup v2 进程域与 QuiescenceConfirmed。 AgentV2 的写工具先拿 WorkspaceWriteLease；租约忙则 Wait。",
           "limit": "OS 沙箱只限制写且依赖平台后端；读与网络没有隔离。writer gate 的 Bash 缺 cgroup v2 时 fail closed。",
           "evidence": [
             "sandbox",
@@ -1751,7 +1856,7 @@ const zh: SiteCopy = {
     },
     "tools": {
       "title": "普通工具只有四个",
-      "description": "它们进入 ToolCatalog，拥有审批判定与 ToolExecution 生命周期。具体可见性还要过 TaskPolicy；三个 gate 都默认关闭时，agent_v1 新会话只保留 Read 与 web_search。",
+      "description": "它们进入 ToolCatalog，拥有审批判定与 ToolExecution 生命周期。具体可见性还要过 TaskPolicy；四个 gate 都默认关闭时，agent_v1 新会话只保留 Read 与 web_search。",
       "constraintsLabel": "关键约束",
       "items": [
         {
@@ -1819,7 +1924,7 @@ const zh: SiteCopy = {
     },
     "control": {
       "title": "控制面不是普通工具",
-      "body": "模型同样能看见这些工具，但它们要么直接提交领域事件，要么让 StepExecutor 返回一个 TaskOutcome。它们不创建 ToolInvoker / ToolExecution 记录。v1.1 新增 spawn_agent 与 run_workflow，并把它们也放进 TaskPolicy。",
+      "body": "模型同样能看见这些工具，但它们要么直接提交领域事件，要么让 StepExecutor 返回一个 TaskOutcome。它们不创建 ToolInvoker / ToolExecution 记录。AgentV1 有三个协作工具（spawn_agent / transfer_to_agent / run_workflow）；AgentV2 再增加 14 个群体工具，并受 TeamPolicy 与 per-role 权限裁剪。",
       "groups": [
         {
           "label": "agent_v1 协作",
@@ -1827,6 +1932,25 @@ const zh: SiteCopy = {
             "spawn_agent",
             "transfer_to_agent",
             "run_workflow"
+          ]
+        },
+        {
+          "label": "AgentV2 群体",
+          "names": [
+            "form_team",
+            "invite_agent",
+            "send_message",
+            "ack_messages",
+            "wait_for_team",
+            "open_discussion",
+            "propose",
+            "critique",
+            "cast_vote",
+            "close_discussion",
+            "blackboard_put",
+            "blackboard_get",
+            "blackboard_list",
+            "request_decision"
           ]
         },
         {
@@ -1852,11 +1976,13 @@ const zh: SiteCopy = {
           ]
         }
       ],
-      "note": "控制面是否可见由 Task 类型、模式、工具集与能力共同决定。agent_v1 的协作工具在 multi_agent_gate 关闭时会被直接裁掉；legacy 的 fork / delegate 不再有新写入路径。",
+      "note": "控制面是否可见由 profile、Task 类型、模式、工具集、TeamPolicy 与能力共同决定。AgentV1 的协作工具在 multi_agent_gate 关闭时会被裁掉；AgentV2 的群体工具只在 AgentV2 profile 与对应 allow_* 权限下出现；legacy 的 fork / delegate 不再有新写入路径。",
       "evidence": [
         "control-plane",
         "agent-gates",
-        "effective-policy"
+        "effective-policy",
+        "agent-v2-gate",
+        "collective-types"
       ]
     },
     "approval": {
@@ -1866,14 +1992,16 @@ const zh: SiteCopy = {
         "AwaitingApproval 是持久状态。整批决定会覆盖同批所有调用；拒绝会把同批写为 Rejected。agent_v1 另由一条 ControlRecord 把 TaskStage 置为 Waiting(Approval)。",
         "Approved 之后要由 claim 转成 Running，才能进入 Succeeded / Failed；取消走 Cancelled 或 Superseded。",
         "OutcomeUnknown 不是终态；它只能由人工 reconcile 到 Succeeded 或 Failed，不会被 resume 自动再执行。",
-        "`modified_arguments` 仍在生产 API 中可用，agent_v1 入口没有禁用它的检查；批准绑定的是决定后的参数快照。"
+        "`modified_arguments` 仍在生产 API 中可用，agent_v1 入口没有禁用它的检查；批准绑定的是决定后的参数快照。",
+        "AgentV2 可以让多个 TaskStage 同时等待审批；TUI 的统一审批队列支持当前 batch / 全部 batch。`ask_user_question` 仍是持久暂停。"
       ],
       "boundary": "审批是控制流约束。命令运行到一半发生取消或进程清理失败时，状态会比“成功 / 失败”多出一个必须由人处理的分支；在 agent_v1 writer gate 下也可能进入 quarantine。",
       "evidence": [
         "tool-status",
         "tool-transitions",
         "control-plane",
-        "agent-v1-wait"
+        "agent-v1-wait",
+        "collective-types"
       ]
     },
     "nonGuarantees": {
@@ -1884,19 +2012,22 @@ const zh: SiteCopy = {
         "Bash 的读、网络与全量资源隔离并不存在；OS 写沙箱也只在后端可用时生效。",
         "writer gate 的 Bash 只在有 cgroup v2 进程域时可用；缺后端就 fail closed，不会退回 legacy shell。",
         "审批没有过期时间，也没有动态提权流程；Escalation 目前只是 DTO 预留。",
-        "没有跨 Agent 独立权限域，也没有每 Agent 的模型路由。",
+        "没有跨 Agent 独立权限域；可选 per-role model binding 不等于 per-agent 凭据或 OS 隔离。AgentV2 仍 opt-in。",
         "外部副作用没有 exactly-once 或自动补偿；reconcile 是人工语义，也没有 Task 级自动重试。",
-        "Workspace Trust 是启动门，撤销通常只影响之后启动的会话，不立即终止正在运行的工具。"
+        "Workspace Trust 是启动门，撤销通常只影响之后启动的会话，不立即终止正在运行的工具。",
+        "AgentV2 的真实评测 18/18 完成，但延迟中位数仍高于 baseline 24.1%～29.4%，价值门禁未过；不能把它当默认能力。"
       ]
     },
     "policy": {
       "title": "生产装配的一个事实",
-      "body": "`App::build_runner` 只装一个全局 `SandboxMode::WorkspaceWrite` 与 ToolCatalog：默认 `Approval::confined()`，`ask_all_approvals` 打开才用 `Approval::ask_all()`。agent_v1 的三个 gate 默认 false；没有 per-agent 的 OS 沙箱、网络 ACL 或权限域。",
+      "body": "`App::build_runner` 只装一个全局 `SandboxMode::WorkspaceWrite` 与 ToolCatalog：默认 `Approval::confined()`，`ask_all_approvals` 打开才用 `Approval::ask_all()`。AgentV1 三个 gate 与 `agent_v2_collective_gate` 默认 false；可选 model_bindings 也不提供 per-agent 的 OS 沙箱、网络 ACL 或权限域。",
       "evidence": [
         "approval-confined",
         "sandbox",
         "trust-store",
-        "agent-gates"
+        "agent-gates",
+        "agent-v2-gate",
+        "model-binding"
       ]
     }
   },
@@ -1917,7 +2048,7 @@ const zh: SiteCopy = {
           { id: "select", label: "ContextBuilder::build", tone: "model" },
           { id: "budget", label: "token 估算 · 输入预算", tone: "warn" },
           { id: "summary", label: "高水位 → SummaryService", tone: "warn" },
-          { id: "trim", label: "硬超限 → trim oldest（默认开）", tone: "warn" },
+          { id: "trim", label: "硬超限 → trim oldest（context_trim_oldest）", tone: "warn" },
           { id: "request", label: "ChatRequest → LlmTransport", tone: "model" },
           { id: "usage", label: "LlmReply · usage · 下一次 think", tone: "commit" },
         ],
@@ -1935,39 +2066,44 @@ const zh: SiteCopy = {
         "输入包含当前 thread 可见的事件、摘要 checkpoint、WorkContract 的目标 / 约束与失败锚点。agent_v1 中 `Shared` 只指同 thread，`Task(t)` 只指当前 Task，`Audit` / `UserOnly` 永不进入模型。",
         "上下文用 cl100k_base 估算并加安全余量；硬输入预算由 `context_window - reserved_output - safety_margin` 推得。工具结果也会按 token 截断。",
         "高水位触发摘要：成功写入带 `covered_seq` 的 Summary 事件与 system checkpoint。agent_v1 的摘要按 Thread / Task scope 生成，不能拿 Task(t) 私有内容洗成 Thread 摘要；摘要固定 `max_tokens=2048`，非流式、无工具。",
+        "`agent.max_prompt_tokens` 可再压低输入预算；`agent.context_trim_oldest` 显式选择超硬限时直接裁剪旧上下文还是返回 OverBudget 走摘要。`SummaryService` 共享 64 条进程内 SummaryCache，按 context window / safety margin / 摘要源内容哈希命中时跳过模型与 usage，但仍写 Summary 事件。",
+        "工具成功且结果超过 16 KiB 时，ArtifactStore 会内容寻址落盘到 `.agent-artifacts/<session>/<sha256>.txt`；ToolResult 只留 `[artifact]` 头加最多 4 KiB preview。落盘失败会 warning 并保留 inline 内容。",
       ],
-      evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1", "context-materialized"],
+      evidence: ["context-builder", "context-budget", "summary-service", "context-visibility-v1", "context-materialized", "summary-cache", "artifact-store"],
     },
     budget: {
       title: "默认值只说明起点",
       items: [
         { value: "65,536", label: "summary_threshold_tokens", note: "高水位，不等同于硬输入预算" },
-        { value: "500,000", label: "max_tokens_per_turn", note: "作为 agent_v1 root scope 的 token cap；budget gate 才强制预留 / 结算" },
+        { value: "500,000", label: "max_tokens_per_turn", note: "root scope 的 token cap；budget gate 才强制预留 / 结算" },
         { value: "48", label: "max_steps", note: "AgentConfig 的 max_steps；进 TaskPolicy 后是每个 stage 的步数 guard" },
         { value: "40 / 3", label: "工具调用 / 重复调用", note: "legacy 的 per-Task 计数；agent_v1 的 stage 上限在 TaskPolicy / BudgetLedger" },
         { value: "off", label: "budget gate 默认值", note: "默认不写 ReserveUsage / SettleUsage" },
+        { value: "opt-in", label: "max_cost_micros_per_turn", note: "按 ModelCard 的价格在 BudgetLedger 预留 / 结算 cost" },
+        { value: "4", label: "max_inflight_per_model", note: "同 provider/model 并发请求的排队上限" },
+        { value: "12 / 16 KiB", label: "inbox 窗口", note: "单次注入未 ack AgentV2 团队消息的默认上限" },
       ],
-      evidence: ["config-defaults", "budget-ledger", "agent-gates"],
+      evidence: ["config-defaults", "budget-ledger", "agent-gates", "model-card", "cost-usage"],
     },
     providers: {
       title: "两个适配器，一个中立端口",
-      description: "Agent runtime 只认识 ChatRequest / ChatBlock / LlmReply / LlmTransport；HTTP、SSE 与重试细节留在 agent-llm。",
+      description: "Agent runtime 只认识 ChatRequest / ChatBlock / LlmReply / LlmTransport；HTTP、SSE 与重试细节留在 agent-llm。可选 `model_bindings` / `model_cards` 与 `agent.agents.<role>.model_binding` 让 per-role 路由与价格进入同一套策略。",
       cards: [
         {
           name: "OpenAI-compatible",
           tag: "Chat Completions",
-          body: "调用 `/chat/completions`；文本与 function tool calling；流式与非流式都经同一中立类型。",
+          body: "调用 `/chat/completions`；文本与 function tool calling；流式与非流式都经同一中立类型。支持 cache 的 AgentV2 绑定会带 `prompt_cache_key`（被 provider 400 拒绝时去掉并重试一次）。",
         },
         {
           name: "Anthropic",
           tag: "Messages API",
-          body: "调用 Messages API；同样的端口与工具契约。流式 reasoning delta 可以展示，但 Anthropic 不把它持久化回后续请求。",
+          body: "调用 Messages API；同样的端口与工具契约。流式 reasoning delta 可以展示，但 Anthropic 不把它持久化回后续请求。cache-capable 绑定可带 `cache_control: ephemeral`。",
         },
       ],
-      port: "App 持有 `LlmTransportHandle`；`/protocol` 或 `/config reload` 可以在运行中替换具体 adapter，而不改 Session 的消息格式。模型来自全局 active provider / model。",
+      port: "App 持有 `LlmTransportHandle`；`/protocol`、`/setting` 或 `/config reload` 可以在运行中替换 / 重载 adapter 与模型配置，而不改 Session 的消息格式。未绑定角色用全局 active provider/model；`ModelRouter` 负责 model_bindings 的路由与 fallback。",
       unsupported:
-        "未覆盖：图片 / PDF、额外采样参数、Responses API、prompt-cache 请求控制、per-agent 模型路由。`AgentDefinition.model` 只被展示，不被执行路径读取。",
-      evidence: ["llm-port", "llm-handle"],
+        "未覆盖：图片 / PDF、额外采样参数、Responses API、完整 reasoning 回放。旧 `AgentDefinition.model` 仍只被展示、不被执行路径读取；per-role 路由走 `model_binding`，且只在配置了 binding 时生效。",
+      evidence: ["llm-port", "llm-handle", "model-binding", "model-router", "prompt-cache"],
     },
     retry: {
       title: "重试属于请求，不属于 Task",
@@ -1984,30 +2120,34 @@ const zh: SiteCopy = {
         "鉴权失败、普通 4xx、timeout、3xx（不跟随重定向）以及大多数发出后的网络错误。",
         "没有 Task 级自动重试引擎；调度器不会因一次模型失败自动重跑整个 Task。",
       ],
-      note: "所以“有重试”不等于 at-least-once 或 exactly-once；它是一段明确的请求预算。",
-      evidence: ["llm-retry", "llm-retryable", "llm-stream"],
+      note: "所以“有重试”不等于 at-least-once 或 exactly-once；它是一段明确的请求预算。共享重试层还累计 RateLimitMetrics（尝试 / 429 / retry-after / backoff / 终态失败），success 或带非零指标的失败 Usage 会持久化快照，`/metrics` 输出 live + persisted。",
+      evidence: ["llm-retry", "llm-retryable", "llm-stream", "rate-limit-metrics"],
     },
     usage: {
       title: "用量与预算账本不是一个数",
       items: [
         {
           title: "Turn / Session usage",
-          body: "汇总事件里的 Usage：主调用、Handoff、Spawn、Workflow 节点与摘要。按来源记录；失败请求不产生成功 reply，因而没有对应 Usage。",
+          body: "汇总 Usage 事件：主调用、Handoff、Spawn、Workflow 节点与摘要。新事件可带 model / provider / cost_micros / currency 和 rate_limit_metrics；普通失败请求没有成功 reply，但非零指标会写一条 unreported Usage。",
         },
         {
           title: "Context usage",
           body: "只取最后一次 Main 调用的 reported prompt + completion，对应当前上下文占用，不是整个会话消耗。没有 usage 时标成 Unknown，不伪造 0。",
         },
         {
-          title: "Budget ledger",
-          body: "`agent_v1_budget_gate` 打开时，调用前先写 ReserveUsage 预留（一条 ControlRecord），返回后写 SettleUsage；未报告 usage 时按整笔预留计入 spent，超报会记 overspent 并终止 scope。",
+          title: "Budget ledger · cost",
+          body: "`agent_v1_budget_gate` 打开时，调用前先写 ReserveUsage 预留（一条 ControlRecord），返回后写 SettleUsage；未报告 usage 时按整笔预留计入 spent，超报会记 overspent 并终止 scope。`max_cost_micros_per_turn` 把 cost 变成 BudgetCap 的一等维度，按 ModelCard 单价预占 / 结算；未配价就是 unknown，不伪造 0。",
+        },
+        {
+          title: "限流与排队指标",
+          body: "`RateLimitMetrics` 记录请求 / 尝试 / 重试 / 429 / 终态失败与 retry-after / backoff 耗时；`ConcurrencyLimitedTransport` 追加排队请求、排队时长与 in-flight 峰值。ModelRouter 按 provider/model 去重聚合，`/metrics` 同时显示 live 与持久化快照。",
         },
         {
           title: "已知缺口",
-          body: "摘要分块如果在后续 chunk 失败，前面成功 chunk 的 usage 可能不返回；usage 不含 model/provider、request id、retry 次数或货币 cost。",
+          body: "摘要分块如果在后续 chunk 失败，前面成功 chunk 的 usage 可能不返回；model / provider / cost 字段是可选且依赖配置的 ModelCard，缺价时 cost unknown。usage 仍不含 request id 或货币汇总。",
         },
       ],
-      evidence: ["usage-view", "usage-source", "budget-ledger"],
+      evidence: ["usage-view", "usage-source", "budget-ledger", "rate-limit-metrics"],
     },
   },
   evidence: {
@@ -2059,7 +2199,7 @@ const zh: SiteCopy = {
         {
           label: "单元 / 状态机",
           title: "值、转换与协议",
-          body: "各 crate 内联测试覆盖状态转换矩阵、claim、writer/cache、replay/normalize、context builder、SSE、approval，以及 agent_v1 control reducer / journal、budget ledger 与 policy 求交。",
+          body: "各 crate 内联测试覆盖状态转换矩阵、claim、writer/cache、replay/normalize、context builder、SSE、approval，以及 agent_v1 control reducer / journal、AgentV2 collective reducer、budget ledger 与 policy 求交。",
         },
         {
           label: "集成 / 接口",
@@ -2069,12 +2209,12 @@ const zh: SiteCopy = {
         {
           label: "属性 / 不变量",
           title: "proptest",
-          body: "SSE 任意分块、调度选择与预算、replay 顺序与归一化幂等、JSONL 追加/序号/去重、SQLite 投影乱序与去重，以及 agent_v1 control replay / budget 不变量、workflow advance。",
+          body: "SSE 任意分块、调度选择与预算、replay 顺序与归一化幂等、JSONL 追加/序号/去重、SQLite 投影乱序与去重，以及 agent_v1 control replay / budget 不变量、workflow advance、AgentV2 collective 随机序列 property / fuzz。",
         },
         {
           label: "真实系统边界",
           title: "子进程与 OS",
-          body: "fault_runner 注入 open/append/projection/lease 故障；PTY 交互；真实 shell 进程组、Landlock / Seatbelt 探针与 Linux cgroup v2 writer admission。",
+          body: "fault_runner 注入 open/append/projection/lease 故障与 AgentV2 collective 场景；PTY 交互；真实 shell 进程组、Landlock / Seatbelt 探针与 Linux cgroup v2 writer admission；phase7 rollback drill。",
         },
         {
           label: "有限模型",
@@ -2087,7 +2227,7 @@ const zh: SiteCopy = {
           body: "workspace_dependencies 检查允许的 crate 边与生产无环；provider_isolation 做有限源码扫描。它们不能证明所有公共 API 边界。",
         },
       ],
-      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model"],
+      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model", "collective-record"],
     },
     formal: {
       title: "六个有限模型",
@@ -2106,24 +2246,24 @@ const zh: SiteCopy = {
       "description": "这些是已确认的实现边界和残余问题，而不是站点为了谦虚写的免责声明。",
       "items": [
         {
-          "title": "默认不是可写 Agent",
-          "body": "新 Session 默认 agent_v1，且 writer / multi-agent / budget 三个 gate 默认 false：只有 Read / web_search。要写先开 writer gate；AC-21 建议多 Agent gate 保持关闭，G8 仍未签。"
+          "title": "AgentV2 是 opt-in，不是默认",
+          "body": "`agent_v2_collective_gate` 默认 false；真实 provider 评测 18/18 完成，但中位延迟仍比 baseline 高 24.1%～29.4%，价值门禁失败，所以默认仍是 AgentV1。AgentV1 的三个 gate 也默认关。"
+        },
+        {
+          "title": "不是分布式多 Agent",
+          "body": "AgentV2 仍是单进程 TeamDriver；跨进程 / 网络 Agent、MCP/A2A、常驻 daemon 只在 TODO。并发写同一工作区靠 team write lease 串行，不是跨主机协调。"
+        },
+        {
+          "title": "成本 / 模型绑定依赖配置",
+          "body": "`model_cards` 缺价时 cost 是 unknown；`model_bindings`、`agent.agents` 与 cost cap 都是 opt-in，未绑定角色仍用全局 transport。Provider 报告缺失时 usage / cost 不会完整。"
         },
         {
           "title": "沙箱是部分实现",
-          "body": "writer gate 的 Bash 依赖 cgroup v2 进程域，缺后端时 fail closed，不会退回旧 shell；OS 写沙箱只限制写且依平台，读 / 网络未隔离。"
+          "body": "writer gate 的 Bash 依赖 cgroup v2 进程域，缺后端时 fail closed；OS 写沙箱只限制写且依平台，读 / 网络未隔离。"
         },
         {
           "title": "自动恢复不存在",
           "body": "打开只重放控制记录并重建状态；没有 Task 级 retry attempt、自动续跑或自动回滚。"
-        },
-        {
-          "title": "legacy 只读且不可混写",
-          "body": "旧 Session 不随新 build 继续执行；没有把旧 TaskBrief 自动迁移成 WorkContract 的路径。回退旧二进制要靠升级前备份。"
-        },
-        {
-          "title": "Usage / compaction 有缺口",
-          "body": "失败模型调用不产生成功 usage；摘要的后续分块失败时，前面 chunk 的 usage 可能丢失；硬超限时默认会裁剪旧 Turn，不能笼统说“总是先摘要”。"
         },
         {
           "title": "测试合同不完整",
@@ -2133,6 +2273,8 @@ const zh: SiteCopy = {
       "evidence": [
         "phase8-gate",
         "ac21-record",
+        "collective-record",
+        "agent-v2-gate",
         "profile-decision",
         "process-domain",
         "writer-projection"
@@ -2144,11 +2286,11 @@ const zh: SiteCopy = {
       "items": [
         {
           "name": "AgentDefinition.model",
-          "body": "字段在 /agent 等展示处出现，但执行路径读取的是全局 LlmTransportHandle；没有按 Agent 路由模型。"
+          "body": "旧字段仍在 `AgentDefinition` 上，但执行路径读的是 `model_binding` → `ModelRouter`；`model` 字段仍未消费。真正的 per-role 模型路由由 `agent.agents.<role>.model_binding` / `model.model_bindings` 配置。"
         },
         {
-          "name": "Future read-only concurrency",
-          "body": "设计文档把有界只读并发、per-instance 预算与跨 Turn 身份列为 Future Work / 产品决策；当前只有单 Running TaskStage 与 WorkScope 账本，没有开关。"
+          "name": "distributed MAS / MCP / A2A",
+          "body": "跨进程 / 网络 Agent、MCP/A2A、常驻自治 Agent 只在 docs/TODO.md 的后续目标里；当前 AgentV2 是单进程，不是分布式系统。"
         },
         {
           "name": "AttemptReason::Retry / CrashRecovery",
@@ -2170,15 +2312,27 @@ const zh: SiteCopy = {
       "items": [
         {
           "label": "README",
-          "body": "构建、配置、计划门禁、持久化与安全契约。"
+          "body": "构建、配置、/setting、AgentV2 gate、模型绑定与安全契约。"
         },
         {
           "label": "Current Architecture",
-          "body": "逻辑与物理架构、依赖、流程序列和已知限制（注意它仍是较早审计日期）。"
+          "body": "逻辑与物理架构、依赖、流程序列和已知限制（含 2026-12-27 的 Agent Collective v2 补充）。"
         },
         {
           "label": "Multi-Agent design v1.1",
           "body": "AgentInstance / WorkScope / TaskStage 与 ControlRecord 的目标设计；实现细节以 ADR 0002–0007 和源码为准。"
+        },
+        {
+          "label": "Agent Collective v2 operations",
+          "body": "AgentV2 的启用、model_binding / model_cards、Team 协议工具、观测命令与评测方式。"
+        },
+        {
+          "label": "ADR 0008 · Agent Collective v2",
+          "body": "Team / Message / Discussion / Blackboard / write lease / cost 治理与单进程并发边界。"
+        },
+        {
+          "label": "Phase 6 record · 2026-12-27",
+          "body": "真实 provider 评测：18/18 完成，但延迟中位数仍高 24.1%～29.4%，价值门禁未过。"
         },
         {
           "label": "Phase 8 gate report · 2026-12-27",
@@ -2193,11 +2347,15 @@ const zh: SiteCopy = {
           "body": "legacy 只读、迁移备份与回滚流程。"
         },
         {
+          "label": "Phase 7 rollback drill",
+          "body": "AgentV2 gate 回滚、备份恢复与旧数据兼容演练。"
+        },
+        {
           "label": "Review & Refactor · 2026-12-22",
           "body": "较早一轮审查、修复与残余问题。"
         },
         {
-          "label": "Source at e37e5a5",
+          "label": "Source at f44cdcd",
           "body": "固定 commit 上的完整 Rust 代码与测试。"
         }
       ]
@@ -2208,13 +2366,13 @@ const zh: SiteCopy = {
       index: "09",
       kicker: "运行 / READ IT, RUN IT",
       title: "自己跑一遍，再回头读",
-      lede: "这套 runtime 的入口是一个本地 CLI，不是服务。安装后交互式完成 provider 配置与 workspace trust，然后从一次简短提交开始。新 Session 默认是 agent_v1，legacy 只读。",
+      lede: "这套 runtime 的入口是一个本地 CLI，不是服务。安装后交互式完成 provider 配置与 workspace trust，然后从一次简短提交开始。gate 关闭时新 Session 是 agent_v1（legacy 只读）；打开 AgentV2 gate 后 `/new` 默认 agent_v2。",
     },
     steps: [
       {
         number: "01",
         title: "构建并安装",
-        body: "在装有 Rust 工具链的机器上，从仓库根目录运行 `make install`。它会构建 release 二进制并安装为 `agentcc`。",
+        body: "在装有 Rust 工具链的机器上，从仓库根目录运行 `make install`。它默认 `INSTALL_JOBS=1` 串行构建 release 并安装为 `agentcc`（低内存服务器更稳）；可用 `INSTALL_JOBS=2` 覆盖，或 `make install-fast` 复用工作区 release 产物直接安装。",
         code: [
           "git clone https://github.com/s1line1/agent-claude-code-rust.git",
           "cd agent-claude-code-rust",
@@ -2239,13 +2397,13 @@ const zh: SiteCopy = {
         number: "04",
         title: "按需中断与修复",
         body: "`Esc` / `Ctrl+C` / `/cancel` 可以请求取消当前 Turn。重启后打开会话会先恢复状态；如果看到 `OutcomeUnknown`，先 `/reconcile`，再显式 resume。",
-        note: "三个 gate 默认都关：默认 agent_v1 会话只有 Read / web_search。要写先开 writer gate；协作工具要先开 multi_agent_gate。legacy 的 Fork / Delegation 只剩只读日志。",
+        note: "四个 gate 默认都关：默认 agent_v1 会话只有 Read / web_search。要写先开 writer gate；AgentV1 协作工具要先开 multi_agent_gate。legacy 的 Fork / Delegation 只剩只读日志。",
       },
       {
         number: "05",
-        title: "新 Session 默认 agent_v1，gate 默认关",
-        body: "`/new` 创建 agent_v1 Session；legacy Session 打开只读。要启用写工具，在 config JSON 的 `agent` 段设 `agent_v1_writer_gate: true`；协作加 `agent_v1_multi_agent_gate: true`，账本预留加 `agent_v1_budget_gate: true`。",
-        note: "三个 gate 默认都是 false，AC-21 也建议保持 multi-agent gate 关闭；writer gate 下的 Bash 还需要 Linux 的 cgroup v2 进程域。",
+        title: "用 /setting 开 gate，再 /new 换 profile",
+        body: "`/setting` 列出白名单键并支持 `/setting <key> <value>`；设置成功后校验、原子保存并自动 reload。先 `/setting agent.agent_v2_collective_gate on`，再 `/new` 默认创建 AgentV2（`/new --agent-v1` 显式回退）；`/setting agent.agent_v1_writer_gate on` 等同理。",
+        note: "四个 gate 默认 false；AC-21 与 Phase 6 的延迟价值门禁都未过，AgentV2 保持 opt-in。writer gate 下的 Bash 还需要 Linux cgroup v2 进程域。",
       },
     ],
     commands: {
@@ -2257,12 +2415,17 @@ const zh: SiteCopy = {
         { code: "/model", description: "TUI 中打开跨 provider 的模型选择器，并可从最后一项新增 provider。" },
         { code: "/protocol", description: "查看或切换当前进程的 LLM 协议；`/protocol default` 清除临时覆盖。" },
         { code: "/trust", description: "查看信任状态；`/trust grant` / `/trust revoke` 修改记录。" },
-        { code: "/new", description: "新建 Session 并替换当前 workspace 的默认绑定。" },
+        { code: "/setting", description: "列出白名单配置键或显示当前值；`/setting <key> <value>` 校验、原子保存并自动 reload。" },
+        { code: "/setting agent.agent_v2_collective_gate on", description: "打开 AgentV2 gate；之后 `/new` 默认创建 agent_v2。" },
+        { code: "/team", description: "AgentV2 的 Team / Messages / Cost 面板（TUI）；plain 模式输出诊断。" },
+        { code: "/metrics", description: "显示 429 / 重试 / 排队的 live 与 persisted 指标；TUI 中是可滚动面板。" },
+        { code: "/new", description: "新建并绑定 Session：AgentV2 gate 开启时默认 agent_v2，否则 agent_v1；`--agent-v1` / `--agent-v2` 可覆盖。" },
       ],
     },
     notes: [
       "源码仓库为私有，以下命令假设你已有访问权限。本页是源码解读，不是安装保证或安全审计；provider 凭据与信任决定由使用者自己负责。",
       "仓库有 AC-21 的 8 任务 × 3 重复对照结果（`bench/results/ac21-*`），但只覆盖特定任务与 deepseek-flash；它不是通用吞吐 benchmark，站点也不把延迟或 token 变化当质量结论。",
+      "AgentV2 的 Phase 6 真实 provider 评测 18/18 完成，但延迟中位数仍比 baseline 高 24.1%～29.4%，价值门禁未过，所以 `agent_v2_collective_gate` 保持 opt-in。",
     ],
     links: {
       title: "仓库内的参考文件",
@@ -2278,7 +2441,15 @@ const zh: SiteCopy = {
         },
         {
           label: "Phase 8 gate report",
-          body: "G8 仍未签、AC-21 的结论与三个 gate 的默认值。",
+          body: "G8 仍未签、AC-21 的结论与 gate 的默认值。",
+        },
+        {
+          label: "Agent Collective v2 operations",
+          body: "AgentV2 的开关、model binding / cost、Team 工具与 /team · /metrics。",
+        },
+        {
+          label: "ADR 0008 · Phase 6 record",
+          body: "群体控制面的设计边界，以及未通过的延迟价值门禁。",
         },
         {
           label: "MIT License",

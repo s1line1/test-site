@@ -42,7 +42,7 @@
   {
     "id": "turn-lock",
     "path": "crates/agent-app/src/app/turn_service/agent_v1.rs",
-    "line": 1043,
+    "line": 1167,
     "symbol": "SessionHandle.turn_lock",
     "label": {
       "zh": "同一 Session 的 Turn 串行锁",
@@ -72,7 +72,7 @@
   {
     "id": "runner-run",
     "path": "crates/agent-runtime/src/app/single_agent.rs",
-    "line": 67,
+    "line": 99,
     "symbol": "SingleAgentRunner::run_with_events",
     "label": {
       "zh": "单 Agent 多步执行循环",
@@ -82,7 +82,7 @@
   {
     "id": "step-executor",
     "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 556,
+    "line": 731,
     "symbol": "StepExecutor::step",
     "label": {
       "zh": "think / act 单步执行",
@@ -92,7 +92,7 @@
   {
     "id": "completion-gate",
     "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 266,
+    "line": 273,
     "symbol": "completion_gate",
     "label": {
       "zh": "统一完成门禁",
@@ -105,8 +105,8 @@
     "line": 19,
     "symbol": "ControlPlaneTool",
     "label": {
-      "zh": "控制面工具契约与十种工具",
-      "en": "Control-plane tool contract and ten tools"
+      "zh": "控制面工具契约与 24 种工具",
+      "en": "Control-plane tool contract and 24 tools"
     }
   },
   {
@@ -122,7 +122,7 @@
   {
     "id": "effective-tools",
     "path": "crates/agent-runtime/src/runtime/orchestrator.rs",
-    "line": 2224,
+    "line": 2237,
     "symbol": "effective_tools",
     "label": {
       "zh": "按 Task 类型求有效工具",
@@ -162,7 +162,7 @@
   {
     "id": "fork-range",
     "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 2031,
+    "line": 2544,
     "symbol": "fork_tasks 1..=4",
     "label": {
       "zh": "fork_tasks 的分支数量范围",
@@ -182,7 +182,7 @@
   {
     "id": "task-kind",
     "path": "crates/agent-contracts/src/session/event.rs",
-    "line": 668,
+    "line": 669,
     "symbol": "TaskKind",
     "label": {
       "zh": "Task 的五种类型",
@@ -212,7 +212,7 @@
   {
     "id": "tool-status",
     "path": "crates/agent-contracts/src/session/event.rs",
-    "line": 473,
+    "line": 474,
     "symbol": "ToolExecutionStatus",
     "label": {
       "zh": "Tool 生命周期状态",
@@ -232,7 +232,7 @@
   {
     "id": "event-kinds",
     "path": "crates/agent-contracts/src/session/event.rs",
-    "line": 49,
+    "line": 50,
     "symbol": "EventKind",
     "label": {
       "zh": "事件类型枚举",
@@ -242,7 +242,7 @@
   {
     "id": "event-envelope",
     "path": "crates/agent-contracts/src/session/event.rs",
-    "line": 18,
+    "line": 19,
     "symbol": "AgentEvent",
     "label": {
       "zh": "事件信封字段",
@@ -252,7 +252,7 @@
   {
     "id": "jsonl-store",
     "path": "crates/agent-storage/src/storage/jsonl.rs",
-    "line": 113,
+    "line": 115,
     "symbol": "JsonlEventStore",
     "label": {
       "zh": "JSONL 事件存储",
@@ -262,7 +262,7 @@
   {
     "id": "jsonl-append",
     "path": "crates/agent-storage/src/storage/jsonl.rs",
-    "line": 179,
+    "line": 181,
     "symbol": "append_with_head",
     "label": {
       "zh": "带 head 校验的 JSONL 追加",
@@ -302,7 +302,7 @@
   {
     "id": "session-opener",
     "path": "crates/agent-state/src/session/open.rs",
-    "line": 617,
+    "line": 699,
     "symbol": "SessionOpener::open",
     "label": {
       "zh": "Session 打开协议入口",
@@ -332,7 +332,7 @@
   {
     "id": "bash-confirm",
     "path": "crates/agent-tools/src/tools/catalog.rs",
-    "line": 369,
+    "line": 383,
     "symbol": "ToolSpec::new(\"Bash\", …, true)",
     "label": {
       "zh": "Bash 的 requires_confirmation 声明",
@@ -372,7 +372,7 @@
   {
     "id": "command-exec",
     "path": "crates/agent-tools/src/execution/executor.rs",
-    "line": 128,
+    "line": 160,
     "symbol": "CommandExecutor::run_at",
     "label": {
       "zh": "Bash 进程启动与环境清理",
@@ -392,7 +392,7 @@
   {
     "id": "context-builder",
     "path": "crates/agent-runtime/src/agent/context_builder.rs",
-    "line": 264,
+    "line": 287,
     "symbol": "ContextBuilder::build",
     "label": {
       "zh": "模型可见上下文构建",
@@ -412,7 +412,7 @@
   {
     "id": "summary-service",
     "path": "crates/agent-runtime/src/agent/summary.rs",
-    "line": 41,
+    "line": 115,
     "symbol": "SummaryService",
     "label": {
       "zh": "上下文摘要服务",
@@ -421,8 +421,8 @@
   },
   {
     "id": "plan-review",
-    "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 630,
+    "path": "crates/agent-runtime/src/agent/plan_review.rs",
+    "line": 43,
     "symbol": "plan_review request",
     "label": {
       "zh": "无工具的独立计划评审请求",
@@ -442,7 +442,7 @@
   {
     "id": "plan-acceptance",
     "path": "crates/agent-app/src/app/turn_service/submit.rs",
-    "line": 236,
+    "line": 249,
     "symbol": "PlanAcceptance",
     "label": {
       "zh": "执行绑定已接受的 plan_id",
@@ -452,7 +452,7 @@
   {
     "id": "plan-progress",
     "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 2648,
+    "line": 3898,
     "symbol": "update_plan_progress",
     "label": {
       "zh": "完成条目必须携带证据",
@@ -462,7 +462,7 @@
   {
     "id": "config-defaults",
     "path": "crates/agent-platform/src/config/model.rs",
-    "line": 56,
+    "line": 130,
     "symbol": "AgentConfig::default",
     "label": {
       "zh": "默认步数、预算与摘要阈值",
@@ -472,7 +472,7 @@
   {
     "id": "llm-port",
     "path": "crates/agent-contracts/src/agent/llm/transport.rs",
-    "line": 7,
+    "line": 10,
     "symbol": "LlmTransport",
     "label": {
       "zh": "Provider 中立传输端口",
@@ -492,7 +492,7 @@
   {
     "id": "llm-stream",
     "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 1102,
+    "line": 1338,
     "symbol": "complete_stream",
     "label": {
       "zh": "有 UI sink 时走流式请求",
@@ -502,7 +502,7 @@
   {
     "id": "llm-retry",
     "path": "crates/agent-llm/src/agent/llm/retry.rs",
-    "line": 24,
+    "line": 28,
     "symbol": "MAX_RETRIES = 3",
     "label": {
       "zh": "共享重试上限与退避",
@@ -532,7 +532,7 @@
   {
     "id": "usage-source",
     "path": "crates/agent-contracts/src/session/event.rs",
-    "line": 1009,
+    "line": 1010,
     "symbol": "UsageSource",
     "label": {
       "zh": "Usage 事件来源分类",
@@ -542,7 +542,7 @@
   {
     "id": "readme-plan",
     "path": "README.md",
-    "line": 130,
+    "line": 208,
     "symbol": "Plan review and execution binding",
     "label": {
       "zh": "README 的计划门禁说明",
@@ -552,7 +552,7 @@
   {
     "id": "readme-persistence",
     "path": "README.md",
-    "line": 161,
+    "line": 239,
     "symbol": "Persistence contract",
     "label": {
       "zh": "README 的持久化契约",
@@ -622,7 +622,7 @@
   {
     "id": "profile-decision",
     "path": "crates/agent-state/src/session/open.rs",
-    "line": 77,
+    "line": 80,
     "symbol": "decide_profile",
     "label": {
       "zh": "profile 先于 lease 的决策矩阵",
@@ -642,7 +642,7 @@
   {
     "id": "agent-gates",
     "path": "crates/agent-platform/src/config/model.rs",
-    "line": 44,
+    "line": 90,
     "symbol": "AgentConfig agent_v1 gates",
     "label": {
       "zh": "三个 opt-in gate（默认 false）",
@@ -652,7 +652,7 @@
   {
     "id": "writer-gate-filter",
     "path": "crates/agent-app/src/app/turn_service/agent_v1.rs",
-    "line": 988,
+    "line": 1112,
     "symbol": "agent_v1_turn_definition",
     "label": {
       "zh": "gate 如何裁剪 turn definition",
@@ -662,7 +662,7 @@
   {
     "id": "turn-root-started",
     "path": "crates/agent-app/src/app/turn_service/agent_v1.rs",
-    "line": 1195,
+    "line": 1320,
     "symbol": "Change::TurnRootStarted",
     "label": {
       "zh": "TurnRootStarted：root 对象一条控制记录创建",
@@ -672,7 +672,7 @@
   {
     "id": "agent-v1-drive",
     "path": "crates/agent-app/src/app/turn_service/agent_v1.rs",
-    "line": 1788,
+    "line": 1916,
     "symbol": "drive_agent_v1_turn",
     "label": {
       "zh": "agent_v1 驱动循环",
@@ -682,7 +682,7 @@
   {
     "id": "agent-v1-close",
     "path": "crates/agent-app/src/app/turn_service/agent_v1.rs",
-    "line": 495,
+    "line": 619,
     "symbol": "close_record",
     "label": {
       "zh": "close_record：stage 与 scope 同一记录",
@@ -712,7 +712,7 @@
   {
     "id": "work-scope",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 909,
+    "line": 920,
     "symbol": "WorkScope",
     "label": {
       "zh": "WorkScope：等待、预算与最终结果",
@@ -722,7 +722,7 @@
   {
     "id": "task-stage",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 738,
+    "line": 741,
     "symbol": "TaskStage",
     "label": {
       "zh": "TaskStage：单次执行阶段",
@@ -732,7 +732,7 @@
   {
     "id": "control-record",
     "path": "crates/agent-contracts/src/session/control.rs",
-    "line": 263,
+    "line": 303,
     "symbol": "ControlRecord",
     "label": {
       "zh": "ControlRecord 信封",
@@ -742,7 +742,7 @@
   {
     "id": "control-change",
     "path": "crates/agent-contracts/src/session/control.rs",
-    "line": 161,
+    "line": 167,
     "symbol": "Change",
     "label": {
       "zh": "Change：可原子应用的控制变更",
@@ -752,7 +752,7 @@
   {
     "id": "control-reducer",
     "path": "crates/agent-state/src/execution/control.rs",
-    "line": 3769,
+    "line": 3793,
     "symbol": "apply_control_record",
     "label": {
       "zh": "apply_control_record：校验后应用",
@@ -782,7 +782,7 @@
   {
     "id": "turn-limits",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 807,
+    "line": 818,
     "symbol": "TurnLimits",
     "label": {
       "zh": "TurnLimits 默认 8 / 3 / 4",
@@ -792,7 +792,7 @@
   {
     "id": "budget-ledger",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 797,
+    "line": 808,
     "symbol": "BudgetLedger",
     "label": {
       "zh": "WorkScope BudgetLedger",
@@ -802,7 +802,7 @@
   {
     "id": "workspace-quarantine",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 937,
+    "line": 948,
     "symbol": "WorkspaceQuarantine",
     "label": {
       "zh": "WorkspaceQuarantine 持久状态",
@@ -812,7 +812,7 @@
   {
     "id": "context-visibility-v1",
     "path": "crates/agent-contracts/src/session/event.rs",
-    "line": 1116,
+    "line": 1132,
     "symbol": "visible_to_model_v1",
     "label": {
       "zh": "visible_to_model_v1：同 thread 才可见",
@@ -822,7 +822,7 @@
   {
     "id": "context-materialized",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1097,
+    "line": 1114,
     "symbol": "ContextMaterializedItem",
     "label": {
       "zh": "ContextMaterialized 边界材料",
@@ -832,7 +832,7 @@
   {
     "id": "spawn-committed",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1161,
+    "line": 1178,
     "symbol": "SpawnCommitted",
     "label": {
       "zh": "SpawnCommitted 控制变更",
@@ -842,7 +842,7 @@
   {
     "id": "handoff-committed",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1177,
+    "line": 1194,
     "symbol": "HandoffCommitted",
     "label": {
       "zh": "HandoffCommitted 控制变更",
@@ -852,7 +852,7 @@
   {
     "id": "task-result-delivered",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1191,
+    "line": 1208,
     "symbol": "TaskResultDelivered",
     "label": {
       "zh": "TaskResultDelivered 一次性交付",
@@ -862,7 +862,7 @@
   {
     "id": "workflow-started",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 566,
+    "line": 569,
     "symbol": "WorkflowStarted",
     "label": {
       "zh": "WorkflowStarted 控制变更",
@@ -872,7 +872,7 @@
   {
     "id": "workflow-advanced",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 580,
+    "line": 583,
     "symbol": "WorkflowAdvanced",
     "label": {
       "zh": "WorkflowAdvanced 控制变更",
@@ -882,7 +882,7 @@
   {
     "id": "effective-policy",
     "path": "crates/agent-contracts/src/execution/policy.rs",
-    "line": 268,
+    "line": 320,
     "symbol": "effective_policy",
     "label": {
       "zh": "effective_policy 统一求交",
@@ -892,7 +892,7 @@
   {
     "id": "turn-gate",
     "path": "crates/agent-contracts/src/execution/policy.rs",
-    "line": 89,
+    "line": 133,
     "symbol": "TurnGate",
     "label": {
       "zh": "TurnGate 冻结的 Turn 级门禁",
@@ -992,7 +992,7 @@
   {
     "id": "validate-state",
     "path": "crates/agent-state/src/execution/control.rs",
-    "line": 3035,
+    "line": 3057,
     "symbol": "validate_state",
     "label": {
       "zh": "agent_v1 state 不变量检查",
@@ -1002,7 +1002,7 @@
   {
     "id": "agent-v1-wait",
     "path": "crates/agent-app/src/app/turn_service/agent_v1.rs",
-    "line": 2264,
+    "line": 2407,
     "symbol": "agent_v1_wait",
     "label": {
       "zh": "agent_v1_wait：TaskStage → Waiting(reason)",
@@ -1012,7 +1012,7 @@
   {
     "id": "agent-v1-resume-approval",
     "path": "crates/agent-app/src/app/turn_service/agent_v1.rs",
-    "line": 3337,
+    "line": 3480,
     "symbol": "resume_agent_v1_approval",
     "label": {
       "zh": "resume_agent_v1_approval：先持久化决定再恢复",
@@ -1022,11 +1022,191 @@
   {
     "id": "agent-v1-view",
     "path": "crates/agent-app/src/app/view.rs",
-    "line": 256,
+    "line": 353,
     "symbol": "AgentV1TurnView",
     "label": {
       "zh": "AgentV1TurnView：scope / stage / budget / quarantine",
       "en": "AgentV1TurnView: scope / stage / budget / quarantine"
+    }
+  },
+  {
+    "id": "agent-v2-gate",
+    "path": "crates/agent-platform/src/config/model.rs",
+    "line": 87,
+    "symbol": "agent_v2_collective_gate",
+    "label": {
+      "zh": "AgentV2 collective gate（默认 false）",
+      "en": "AgentV2 collective gate (default false)"
+    }
+  },
+  {
+    "id": "agent-v2-default",
+    "path": "crates/agent-app/src/app.rs",
+    "line": 337,
+    "symbol": "default_workspace_profile",
+    "label": {
+      "zh": "gate 开启后 /new 默认 AgentV2",
+      "en": "With gate on, /new defaults to AgentV2"
+    }
+  },
+  {
+    "id": "collective-types",
+    "path": "crates/agent-contracts/src/execution/collective.rs",
+    "line": 52,
+    "symbol": "TeamPolicy",
+    "label": {
+      "zh": "TeamPolicy：成员 / 并发 / 投票 / 写租约 / inbox",
+      "en": "TeamPolicy: members / concurrency / votes / write lease / inbox"
+    }
+  },
+  {
+    "id": "team-driver",
+    "path": "crates/agent-app/src/app/turn_service/collective.rs",
+    "line": 1883,
+    "symbol": "TeamDriver",
+    "label": {
+      "zh": "TeamDriver：AgentV2 的并发驱动",
+      "en": "TeamDriver: AgentV2 concurrent driver"
+    }
+  },
+  {
+    "id": "write-lease",
+    "path": "crates/agent-contracts/src/execution/collective.rs",
+    "line": 259,
+    "symbol": "WorkspaceWriteLease",
+    "label": {
+      "zh": "WorkspaceWriteLease：写工具串行租约",
+      "en": "WorkspaceWriteLease: serialized writer lease"
+    }
+  },
+  {
+    "id": "model-binding",
+    "path": "crates/agent-contracts/src/execution/model.rs",
+    "line": 43,
+    "symbol": "ModelBindingSpec",
+    "label": {
+      "zh": "ModelBindingSpec：按角色选择模型",
+      "en": "ModelBindingSpec: per-role model binding"
+    }
+  },
+  {
+    "id": "model-card",
+    "path": "crates/agent-contracts/src/execution/model.rs",
+    "line": 59,
+    "symbol": "ModelCard",
+    "label": {
+      "zh": "ModelCard：价格 / 能力 / 窗口",
+      "en": "ModelCard: pricing / capabilities / windows"
+    }
+  },
+  {
+    "id": "cost-usage",
+    "path": "crates/agent-contracts/src/execution/model.rs",
+    "line": 98,
+    "symbol": "CostUsage",
+    "label": {
+      "zh": "CostUsage：按 micros 计的成本",
+      "en": "CostUsage: cost in micros"
+    }
+  },
+  {
+    "id": "settings-key",
+    "path": "crates/agent-platform/src/config/settings.rs",
+    "line": 10,
+    "symbol": "SettingKey",
+    "label": {
+      "zh": "/setting 白名单的键",
+      "en": "/setting whitelist keys"
+    }
+  },
+  {
+    "id": "rate-limit-metrics",
+    "path": "crates/agent-contracts/src/agent/llm/metrics.rs",
+    "line": 8,
+    "symbol": "RateLimitMetrics",
+    "label": {
+      "zh": "RateLimitMetrics：重试 / 429 / 排队",
+      "en": "RateLimitMetrics: retries / 429 / queue"
+    }
+  },
+  {
+    "id": "summary-cache",
+    "path": "crates/agent-runtime/src/agent/summary.rs",
+    "line": 56,
+    "symbol": "SummaryCache",
+    "label": {
+      "zh": "SummaryCache：64 条进程内摘要缓存",
+      "en": "SummaryCache: 64-entry in-process summary cache"
+    }
+  },
+  {
+    "id": "artifact-store",
+    "path": "crates/agent-app/src/app/artifacts.rs",
+    "line": 28,
+    "symbol": "ArtifactStore",
+    "label": {
+      "zh": "ArtifactStore：大工具结果 artifact-first",
+      "en": "ArtifactStore: artifact-first large tool results"
+    }
+  },
+  {
+    "id": "model-router",
+    "path": "crates/agent-llm/src/agent/llm/model_router.rs",
+    "line": 195,
+    "symbol": "ModelRouter",
+    "label": {
+      "zh": "ModelRouter：绑定路由与 fallback",
+      "en": "ModelRouter: binding routing and fallback"
+    }
+  },
+  {
+    "id": "prompt-cache",
+    "path": "crates/agent-llm/src/agent/llm/anthropic.rs",
+    "line": 355,
+    "symbol": "cache_control",
+    "label": {
+      "zh": "Anthropic 的 cache_control 提示",
+      "en": "Anthropic cache_control hint"
+    }
+  },
+  {
+    "id": "collective-record",
+    "path": "docs/reviews/agent-collective-v2-phase6-record.md",
+    "line": 1,
+    "symbol": "Phase 6 record",
+    "label": {
+      "zh": "Agent Collective v2 Phase 6 评测（延迟 gate 未过）",
+      "en": "Agent Collective v2 Phase 6 evaluation (latency gate failed)"
+    }
+  },
+  {
+    "id": "collective-ops",
+    "path": "docs/operations/collective.md",
+    "line": 1,
+    "symbol": "Collective operations",
+    "label": {
+      "zh": "Agent Collective v2 运维与使用说明",
+      "en": "Agent Collective v2 operations and usage guide"
+    }
+  },
+  {
+    "id": "collective-adr",
+    "path": "docs/adr/0008-agent-collective-architecture.md",
+    "line": 1,
+    "symbol": "ADR 0008",
+    "label": {
+      "zh": "ADR 0008：Agent Collective v2",
+      "en": "ADR 0008: Agent Collective v2"
+    }
+  },
+  {
+    "id": "phase7-rollback",
+    "path": "docs/operations/phase7-rollback-drill.md",
+    "line": 1,
+    "symbol": "Rollback drill",
+    "label": {
+      "zh": "Phase 7 AgentV2 回滚演练",
+      "en": "Phase 7 AgentV2 rollback drill"
     }
   }
 ]
