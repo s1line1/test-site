@@ -114,7 +114,7 @@ const en: SiteCopy = {
       {
         number: "02",
         title: "An Agent is a frozen policy; WorkScope owns waiting and budget.",
-        body: "With gates off, a new Session is `agent_v1`: an `AgentInstance` has identity and a thread, a `TaskStage` is one execution stage, and a `WorkScope` owns waiting, delivery, and budget. Enabling `agent_v2_collective_gate` makes `/new` default to `agent_v2`: Team, Channel, Discussion, Blackboard, and WorkspaceWriteLease all join the same v15 JSONL, still in one process.",
+        body: "With `agent_v2_collective_gate` off (factory default), a new Session is `agent_v1`: an `AgentInstance` has identity and a thread, a `TaskStage` is one execution stage, and a `WorkScope` owns waiting, delivery, and budget. Enabling `agent_v2_collective_gate` makes `/new` default to `agent_v2`: Team, Channel, TeamMessage, DiscussionRound / Vote / TeamDecision, Blackboard, and WorkspaceWriteLease all join the same v15 JSONL, still in one process.",
         evidence: ["agent-v2-gate", "agent-v2-default", "collective-types", "task-stage"],
       },
       {
@@ -126,7 +126,7 @@ const en: SiteCopy = {
       {
         number: "04",
         title: "Approval is a state machine, not a modal.",
-        body: "`AwaitingApproval` is durable state, not UI ephemera. Every valid Bash call needs a human decision; only an explicit decision moves `Approved → Running → Succeeded/Failed`, and `OutcomeUnknown` leaves only by human reconciliation. All opt-in gates start off: a new agent_v1 Session is read-only by default, and AgentV2 has its own gate.",
+        body: "`AwaitingApproval` is durable state, not UI ephemera. Every valid Bash call needs a human decision; only an explicit decision moves `Approved → Running → Succeeded/Failed`, and `OutcomeUnknown` leaves only by human reconciliation. All opt-in gates are off by factory default: a new agent_v1 Session is read-only by default, and AgentV2 has its own gate.",
         evidence: ["bash-confirm", "tool-status", "approval-confined"],
       },
       {
@@ -894,7 +894,7 @@ const en: SiteCopy = {
       "index": "04",
       "kicker": "COLLABORATION / WORK SCOPE TREE",
       "title": "Not resident Agents. A WorkScope tree.",
-      "lede": "agent_v1 separates identity, waiting, and context: an AgentInstance owns a thread, a WorkScope owns waiting, budget, and delivery, and a TaskStage lives for one stage. AgentV2 is a second opt-in profile: TeamDriver runs several TaskStages concurrently under TeamPolicy, and Team, Message, Discussion, Blackboard, and WorkspaceWriteLease all land in the same v15 JSONL. With gates off, AgentV1's single Running stage is still the default."
+      "lede": "agent_v1 separates identity, waiting, and context: an AgentInstance owns a thread, a WorkScope owns waiting, budget, and delivery, and a TaskStage lives for one stage. AgentV2 is another opt-in profile: TeamDriver runs several TaskStages concurrently under TeamPolicy, and Team, Channel, TeamMessage, DiscussionRound / Vote / TeamDecision, Blackboard, and WorkspaceWriteLease all land in the same v15 JSONL. `agent_v2_collective_gate` defaults to false: while it is off, a new Session is AgentV1 and at most one TaskStage runs per Session; once enabled, `/new` creates AgentV2 by default."
     },
     "explorer": {
       "title": "Five topologies: three v1 paths, AgentV2 Team, and read-only legacy",
@@ -1075,7 +1075,7 @@ const en: SiteCopy = {
           "label": "AgentV2 Team",
           "badge": "v2 gate off by default",
           "badgeTone": "warn",
-          "summary": "AgentV2's TeamDriver runs several TaskStages concurrently inside one Turn; Team, Message, Discussion, Blackboard, and the write lease all live in the same reducer.",
+          "summary": "AgentV2's TeamDriver runs several TaskStages concurrently inside one Turn; Team, Channel, TeamMessage, DiscussionRound / Vote / TeamDecision, Blackboard, and WorkspaceWriteLease all live in the same reducer.",
           "direction": "LR",
           "nodes": [
             {
@@ -1798,7 +1798,7 @@ const en: SiteCopy = {
           "number": "02",
           "title": "Session profile and gates",
           "body": "`execution_profile` is fixed at creation to legacy / agent_v1 / agent_v2. `agent_v2_collective_gate` and the three AgentV1 gates default to false; after enabling the v2 gate, `/new` defaults to `agent_v2` and `/new --agent-v1` explicitly goes back. Gates trim tools and capability before freezing TaskPolicy.",
-          "limit": "A gate is not per-call authorization; with default gates off, a new agent_v1 Session keeps Read / web_search only.",
+          "limit": "A gate is not per-call authorization; with factory-default gates off, a new agent_v1 Session keeps Read / web_search only.",
           "evidence": [
             "session-profile",
             "agent-gates",
