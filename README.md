@@ -3,21 +3,22 @@
 An independent, interactive source reading of
 [`s1line1/agent-claude-code-rust`](https://github.com/s1line1/agent-claude-code-rust).
 It explains the runtime as the code actually implements it: deterministic
-scheduling, agent_v1 control records, WorkScope-scoped TaskStage
-collaboration (spawn / handoff / workflow), thread-scoped context, durable
-tool approval, explicit recovery, context compaction, the Plan → Review →
-Execute gate, and the opt-in AgentV2 collective mode (teams, messages,
-discussions, blackboard, write lease, model bindings, and cost controls). It
-also separates the default agent_v1 path from the read-only legacy Session
-path and calls out the gates that default to off.
+control-record reduction, the AgentV2 TeamDriver, WorkScope-scoped TaskStage
+collaboration through `form_team`, thread-scoped context, durable tool
+approval, explicit recovery, context compaction, the Plan → Review → Execute
+gate, and collective protocols (teams, messages, discussions, blackboard,
+write lease, model bindings, and cost controls). It also separates the
+default and only writable AgentV2 profile from the read-only legacy Session
+path, and records that AgentV1, its feature gates, and its old Sessions are
+removed.
 
 Built with **React 19 + TypeScript + Vite**, Tailwind CSS 4, Radix primitives,
 React Flow, and Mermaid. The site is static, bilingual (Chinese / English),
 and has a light / dark theme. It has no backend, analytics, or runtime network
 requests; fonts are self-hosted.
 
-The scan is pinned to `agent-claude-code-rust@951ace9a2150644c45d63802e33594250316d184`
-(2026-12-29). The page is a guided reading, not official documentation and
+The scan is pinned to `agent-claude-code-rust@8b496b524f1602ffcdb1a53b58b9b230f08ac58f`
+(2026-12-30). The page is a guided reading, not official documentation and
 not a substitute for the source. The source repository is private, so the
 rendered site does not link to it; source paths remain as local reading clues.
 
@@ -106,10 +107,11 @@ To move the baseline:
 
 The site deliberately labels implementation status (`implemented` / `partial`
 / `reserved`) and includes known limits and non-guarantees. Source tests are
-described, not claimed to have been run by this site. The upstream repository
-now carries AC-21 evaluation results under `bench/results/`; the site cites
-their conclusion (no reliable benefit from exposing the multi-agent surface)
-without turning them into a general performance benchmark.
+described, not claimed to have been run by this site. Upstream evaluation
+material now includes the Phase 6 real-provider record and the frozen-baseline
+framework; the site reports the 2026-12-30 fixed-gate pass together with its
+p90, baseline-early-exit, and unprovisioned-B0 caveats instead of turning it
+into a general performance claim.
 
 ## Structure
 
