@@ -100,11 +100,17 @@ test("collaboration topology modes and the task state table respond", async ({ p
   await expect
     .poll(async () => page.locator(".collab-panel:not([hidden]) .react-flow__node").count())
     .toBeGreaterThan(0);
-  await page.getByRole("tab", { name: /^Spawn/ }).click();
-  const panel = page.locator(".collab-panel:not([hidden])");
+  await page.getByRole("tab", { name: /^form_team/ }).click();
+  let panel = page.locator(".collab-panel:not([hidden])");
+  await expect(panel.locator(".react-flow__node")).toHaveCount(4, { timeout: 20_000 });
+  await expect(panel.locator(".react-flow__edge")).toHaveCount(4);
+  await expect(panel).toContainText(/form_team|默认路径/);
+
+  await page.getByRole("tab", { name: /完成契约|Worker completion/ }).click();
+  panel = page.locator(".collab-panel:not([hidden])");
   await expect(panel.locator(".react-flow__node")).toHaveCount(3, { timeout: 20_000 });
   await expect(panel.locator(".react-flow__edge")).toHaveCount(2);
-  await expect(panel).toContainText(/Waiting\(Children\)|Spawn/);
+  await expect(panel).toContainText(/read_result|write_result/);
 
   await page.locator(".state-machine .mini-switch button").nth(1).click();
   await expect(page.locator(".state-machine .transition-table")).toBeVisible();

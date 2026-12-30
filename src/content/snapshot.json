@@ -1,10 +1,10 @@
 {
   "source": {
     "repository": "https://github.com/s1line1/agent-claude-code-rust",
-    "commit": "951ace9a2150644c45d63802e33594250316d184",
-    "shortCommit": "951ace9",
-    "commitDate": "2026-12-29T00:36:51+08:00",
-    "scannedAt": "2026-12-28",
+    "commit": "8b496b524f1602ffcdb1a53b58b9b230f08ac58f",
+    "shortCommit": "8b496b5",
+    "commitDate": "2026-12-30T12:20:36+08:00",
+    "scannedAt": "2026-12-30",
     "license": "MIT",
     "workspaceVersion": "0.1.0"
   },
@@ -12,40 +12,40 @@
     "productionCrates": 11,
     "testCrates": 1,
     "workspaceMembers": 12,
-    "rustFiles": 247,
-    "rustLines": 165145,
-    "testAnnotations": 1689,
+    "rustFiles": 240,
+    "rustLines": 138452,
+    "testAnnotations": 1408,
     "tlaModels": 6,
     "ciJobs": 6,
     "eventKinds": 23,
     "regularTools": 4,
-    "controlPlaneTools": 24,
+    "controlPlaneTools": 21,
     "excludedCrate": "agent-sandbox-v2"
   },
   "crates": [
     {
       "name": "agent-app",
-      "files": 20,
-      "lines": 41838,
-      "tests": 402
+      "files": 17,
+      "lines": 21287,
+      "tests": 154
     },
     {
       "name": "agent-cli",
-      "files": 43,
-      "lines": 25772,
-      "tests": 345
+      "files": 42,
+      "lines": 25618,
+      "tests": 342
     },
     {
       "name": "agent-contracts",
       "files": 40,
-      "lines": 10378,
+      "lines": 10430,
       "tests": 92
     },
     {
       "name": "agent-devtools",
       "files": 7,
-      "lines": 3129,
-      "tests": 23
+      "lines": 3131,
+      "tests": 22
     },
     {
       "name": "agent-llm",
@@ -56,20 +56,20 @@
     {
       "name": "agent-platform",
       "files": 18,
-      "lines": 5907,
+      "lines": 5857,
       "tests": 87
     },
     {
       "name": "agent-runtime",
-      "files": 26,
-      "lines": 21872,
-      "tests": 140
+      "files": 24,
+      "lines": 17435,
+      "tests": 112
     },
     {
       "name": "agent-state",
-      "files": 39,
-      "lines": 32375,
-      "tests": 245
+      "files": 38,
+      "lines": 30727,
+      "tests": 243
     },
     {
       "name": "agent-storage",
@@ -92,8 +92,8 @@
     {
       "name": "agent-ui",
       "files": 1,
-      "lines": 1163,
-      "tests": 8
+      "lines": 1256,
+      "tests": 9
     }
   ],
   "ciJobNames": [
@@ -146,13 +146,10 @@
   "controlPlaneTools": [
     "TodoWrite",
     "RecordVerification",
-    "ForkTasks",
     "AskUserQuestion",
-    "TransferToAgent",
-    "DelegateTask",
     "SpawnAgent",
-    "RunWorkflow",
     "FinalAnswer",
+    "FinishTask",
     "UpdatePlanProgress",
     "SendMessage",
     "AckMessages",
