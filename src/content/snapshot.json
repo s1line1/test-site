@@ -1,9 +1,9 @@
 {
   "source": {
     "repository": "https://github.com/s1line1/agent-claude-code-rust",
-    "commit": "8b496b524f1602ffcdb1a53b58b9b230f08ac58f",
-    "shortCommit": "8b496b5",
-    "commitDate": "2026-12-30T12:20:36+08:00",
+    "commit": "c30a49a0ce11733860ef987ae31e5c4181ddcc82",
+    "shortCommit": "c30a49a",
+    "commitDate": "2026-12-30T13:36:18+08:00",
     "scannedAt": "2026-12-30",
     "license": "MIT",
     "workspaceVersion": "0.1.0"
@@ -12,9 +12,9 @@
     "productionCrates": 11,
     "testCrates": 1,
     "workspaceMembers": 12,
-    "rustFiles": 240,
-    "rustLines": 138452,
-    "testAnnotations": 1408,
+    "rustFiles": 242,
+    "rustLines": 139612,
+    "testAnnotations": 1419,
     "tlaModels": 6,
     "ciJobs": 6,
     "eventKinds": 23,
@@ -26,8 +26,8 @@
     {
       "name": "agent-app",
       "files": 17,
-      "lines": 21287,
-      "tests": 154
+      "lines": 21369,
+      "tests": 155
     },
     {
       "name": "agent-cli",
@@ -37,9 +37,9 @@
     },
     {
       "name": "agent-contracts",
-      "files": 40,
-      "lines": 10430,
-      "tests": 92
+      "files": 41,
+      "lines": 10545,
+      "tests": 94
     },
     {
       "name": "agent-devtools",
@@ -56,19 +56,19 @@
     {
       "name": "agent-platform",
       "files": 18,
-      "lines": 5857,
+      "lines": 5862,
       "tests": 87
     },
     {
       "name": "agent-runtime",
-      "files": 24,
-      "lines": 17435,
-      "tests": 112
+      "files": 25,
+      "lines": 18388,
+      "tests": 120
     },
     {
       "name": "agent-state",
       "files": 38,
-      "lines": 30727,
+      "lines": 30732,
       "tests": 243
     },
     {

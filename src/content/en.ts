@@ -32,7 +32,7 @@ const en: SiteCopy = {
     traceLabel: "ILLUSTRATIVE TRACE / 01",
     traceTitle: "One AgentV2 Turn",
     traceNote:
-      "Illustrative trace. Event names and states come from control records and projections at 8b496b5; this is not a line-for-line replay of a recorded session.",
+      "Illustrative trace. Event names and states come from control records and projections at c30a49a; this is not a line-for-line replay of a recorded session.",
     traceRows: [
       {
         seq: "001",
@@ -114,8 +114,8 @@ const en: SiteCopy = {
       {
         number: "02",
         title: "An Agent is a frozen policy; WorkScope owns waiting and budget.",
-        body: "Every new Session is `agent_v2`: an `AgentInstance` has identity and a thread, a `TaskStage` is one execution stage, and a `WorkScope` owns waiting, delivery, and budget. Team, Channel, TeamMessage, DiscussionRound / Vote / TeamDecision, Blackboard, and WorkspaceWriteLease all land in the same v16 JSONL, still in one process.",
-        evidence: ["agent-v2-default", "agent-v1-removal", "collective-types", "task-stage"],
+        body: "Every new Session is `agent_v2`: an `AgentInstance` has identity and a thread, a `TaskStage` is one execution stage, and a `WorkScope` owns waiting, delivery, and budget. Team, Channel, TeamMessage, DiscussionRound / Vote / TeamDecision, Blackboard, and WorkspaceWriteLease all land in the same v16 JSONL, still in one process. Roles also compile from host-owned, versioned templates; the model may only choose a template authorized by `spawn_targets` and fill its closed parameter schema—it cannot change tools or permissions.",
+        evidence: ["agent-v2-default", "agent-v1-removal", "collective-types", "task-stage", "template-catalog", "template-authorization"],
       },
       {
         number: "03",
@@ -236,7 +236,7 @@ const en: SiteCopy = {
     },
     snapshot: {
       title: "Scan snapshot",
-      note: "Static lexical scan at `8b496b5`; includes test files and is not a pass count or quality score.",
+      note: "Static lexical scan at `c30a49a`; includes test files and is not a pass count or quality score.",
       labels: {
         crates: "production crates / testkit",
         rustFiles: "Rust files",
@@ -351,11 +351,11 @@ const en: SiteCopy = {
           evidence: ["jsonl-store", "sqlite-schema", "control-command", "writer-projection"],
         },
         agentdef: {
-          tag: "frozen policy",
-          body: "`AgentDefinition` + `AgentRegistry` supply assistant / researcher instructions, tool upper bounds, budgets, and collaboration bounds; `agent.agents.<role>` can override a role profile, and `model_binding` selects an optional ModelRouter binding. `effective_policy` is the single policy intersection entry.",
-          owns: ["assistant / researcher and custom roles", "tool and budget upper bounds", "frozen InstancePolicy / TaskPolicy", "role model_binding"],
-          boundary: "No `Agent` trait and no Runner per Agent; old `AgentDefinition.model` is still unused.",
-          evidence: ["agent-registry", "effective-policy", "model-binding"],
+          tag: "host templates",
+          body: "`AgentDefinition` + `AgentRegistry` compile roles from a host-owned, versioned template catalog: built-in assistant / researcher / reviewer and `agent.agents.<role>` profiles share that catalog. A profile may set `version` (default 1); editing a role should bump it. In AgentV2 a model may only choose a template authorized by frozen `spawn_targets` (`template_id`; legacy `agent_id` is an alias) and supply values for its closed parameters. Parameters are an untrusted data block appended after host instructions and cannot change tools, targets, budgets, or models. `resolve_for_spawn` resolves the selection into an `AgentDefinition` before creating a child, then `effective_policy` intersects; template id, version, effective params, rendered instructions, and the complete policy freeze with the child.",
+          owns: ["assistant / researcher / reviewer and configured roles", "versioned host templates and closed parameters", "tool and budget upper bounds", "frozen InstancePolicy / TaskPolicy", "role model_binding"],
+          boundary: "No `Agent` trait and no Runner per Agent; the model cannot create templates or edit definitions, tools, or permissions; the catalog comes only from host code and config, never workspace files. Old `AgentDefinition.model` is still unused; an already-frozen parent model_binding wins and a template binding cannot replace it.",
+          evidence: ["agent-registry", "template-catalog", "template-resolution", "template-authorization", "agent-template-binding", "template-config", "effective-policy", "model-binding"],
         },
         platform: {
           tag: "platform",
@@ -502,8 +502,8 @@ const en: SiteCopy = {
         },
         "agent-runtime": {
           tag: "execution engine",
-          body: "AgentDefinition / Registry, ContextBuilder, Summary, SingleAgentRunner, StepExecutor, policies, usage, and the TaskHost ports.",
-          evidence: ["runner-run", "effective-policy"],
+          body: "AgentDefinition / Registry (host template catalog, resolution, and version freezing), ContextBuilder, Summary, SingleAgentRunner, StepExecutor, policies, usage, and the TaskHost ports.",
+          evidence: ["runner-run", "effective-policy", "template-catalog"],
         },
         "agent-ui": {
           tag: "ui contract",
@@ -996,7 +996,7 @@ const en: SiteCopy = {
           "label": "form_team · Team",
           "badge": "default path",
           "badgeTone": "commit",
-          "summary": "Every new Session is AgentV2. TeamDriver runs several TaskStages concurrently inside one Turn under TeamPolicy; `form_team` is the only current worker dispatch entry.",
+          "summary": "Every new Session is AgentV2. TeamDriver runs several TaskStages concurrently inside one Turn under TeamPolicy; `form_team` selects an authorized host template (`template_id` + closed params) and is the only current worker dispatch entry.",
           "direction": "LR",
           "nodes": [
             {
@@ -1046,21 +1046,9 @@ const en: SiteCopy = {
               "kind": "data"
             }
           ],
-          "bullets": [
-            "Every new Session is `agent_v2`, with no gate; `/new`, `--new`, and the initial workspace Session create it directly, and `/new --agent-v2` is only an alias. AgentV1, `agent_v1_*`, and `agent_v2_collective_gate` are removed, stale keys are ignored, and old AgentV1 Sessions fail closed without migration.",
-            "`TeamDriver` takes runnable stages from the durable DomainState and runs bounded concurrency under TeamPolicy (defaults: max_members 8, max_concurrent_agents 4, max_rounds 3). `form_team` is the only current dispatch entry; `spawn_agent` / `invite_agent` and others remain only for parsing and replay.",
-            "Every control change still goes through the same ControlRecord sequence: a single control writer and concurrent model calls are two different things. Team / Channel / TeamMessage / DiscussionRound / Vote / TeamDecision / Blackboard / WorkspaceWriteLease all go through the reducer.",
-            "Writer tools first take the team-scoped WorkspaceWriteLease; if it is busy, the stage enters durable `Waiting(WorkspaceWriteLease)` and resumes the pending Approved call on release or crash reopen."
-          ],
+          "bullets": ["Every new Session is `agent_v2`, with no gate; `/new`, `--new`, and the initial workspace Session create it directly, and `/new --agent-v2` is only an alias. AgentV1, `agent_v1_*`, and `agent_v2_collective_gate` are removed, stale keys are ignored, and old AgentV1 Sessions fail closed without migration.", "`TeamDriver` takes runnable stages from the durable DomainState and runs bounded concurrency under TeamPolicy (defaults: max_members 8, max_concurrent_agents 4, max_rounds 3). `form_team` is the only current dispatch entry; `spawn_agent` / `invite_agent` and others remain only for parsing and replay.", "The host catalog contains built-in assistant / researcher / reviewer and absorbs `agent.agents` profiles; a default AgentV2 root stage can dispatch all three (subject to host config and TeamPolicy). `form_team` members choose with `template_id` (legacy `agent_id` is an alias), and `params` may contain only schema-declared bool / enum / bounded string values—at most 8 entries, string values at most 64 bytes.", "The built-in `reviewer` is a read-only code-review template: its only tool is Read and it cannot delegate; `focus` is one of correctness / concurrency / security / performance (default correctness), and optional `language` is an identifier of at most 24 characters. Template selection and parameters cannot add tools or permissions.", "Every control change still goes through the same ControlRecord sequence: a single control writer and concurrent model calls are two different things. Team / Channel / TeamMessage / DiscussionRound / Vote / TeamDecision / Blackboard / WorkspaceWriteLease all go through the reducer.", "Writer tools first take the team-scoped WorkspaceWriteLease; if it is busy, the stage enters durable `Waiting(WorkspaceWriteLease)` and resumes the pending Approved call on release or crash reopen."],
           "caveat": "Still one process: no cross-process / network Agents, MCP/A2A, or resident daemon. The fixed Phase 6 gate passed on 2026-12-30 (18/18, +0.57% median), but p90 and same-quality readings still diverge.",
-          "evidence": [
-            "agent-v2-default",
-            "agent-v1-removal",
-            "collective-types",
-            "team-driver",
-            "write-lease",
-            "collective-ops"
-          ]
+          "evidence": ["agent-v2-default", "agent-v1-removal", "collective-types", "team-driver", "write-lease", "collective-ops", "template-catalog", "template-authorization", "template-params", "builtin-reviewer", "agent-template-binding", "form-team-template"]
         },
         {
           "id": "completion",
@@ -1377,26 +1365,23 @@ const en: SiteCopy = {
         },
         {
           "kind": "Worker",
-          "rule": "The frozen target definition from `form_team` intersects the parent TaskPolicy; TeamPolicy then bounds members, concurrency, and capability."
+          "rule": "`form_team` picks a host template authorized by the parent `spawn_targets` and validates its params; template upper bound ∩ parent TaskPolicy ∩ TurnGate, with budgets and limits taking minima."
         },
         {
           "kind": "TeamPolicy",
           "rule": "Bounds members / concurrency / rounds / messages / write lease / discussion and blackboard tools; it never expands policy."
         },
         {
+          "kind": "Template",
+          "rule": "A host template owns instructions / tool upper bounds / targets / budget defaults / model_binding / parameter schema; the model only selects the template id and bool / string params declared by it, never policy."
+        },
+        {
           "kind": "Model binding",
-          "rule": "Per-role `model_binding` freezes into the policy snapshot; unbound roles still use the global transport."
+          "rule": "An already-frozen parent model_binding wins over a template binding, which cannot replace it; with no binding, the global transport remains."
         }
       ],
-      "caveat": "Neither TurnGate nor TeamPolicy is per-call authorization; approval is still decided by ToolCatalog and the durable decision state machine. AgentV1's `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` execution paths and `agent_v1_*` gates are removed; `spawn_agent` and others remain only for parsing / replay compatibility.",
-      "evidence": [
-        "effective-policy",
-        "agent-registry",
-        "control-plane",
-        "collective-types",
-        "model-binding",
-        "turn-gate"
-      ]
+      "caveat": "Template selection and parameters grant no extra capability; neither TurnGate nor TeamPolicy is per-call authorization; approval is still decided by ToolCatalog and the durable decision state machine. AgentV1's `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` execution paths and `agent_v1_*` gates are removed; `spawn_agent` and others remain only for parsing / replay compatibility.",
+      "evidence": ["effective-policy", "agent-registry", "template-catalog", "template-resolution", "template-authorization", "agent-template-binding", "control-plane", "collective-types", "model-binding", "turn-gate"]
     },
     "limits": {
       "title": "Limits belong to the Turn or to one stage",
@@ -1435,17 +1420,15 @@ const en: SiteCopy = {
           "value": "4",
           "label": "max_inflight_per_model",
           "note": "concurrent requests per provider/model"
+        },
+        {
+          "value": "≤8 / ≤64B",
+          "label": "template params / string value",
+          "note": "closed schema; bool / enum / bounded string"
         }
       ],
       "note": "These limits freeze per Turn in TurnLimits / TeamPolicy; budget, steps, and deadline follow the WorkScope BudgetLedger / TaskPolicy. TurnLimits still keeps max_handoffs = 4, but current AgentV2 has no new handoff execution path.",
-      "evidence": [
-        "turn-limits",
-        "collective-types",
-        "config-defaults",
-        "budget-ledger",
-        "collective-ops",
-        "collective-record"
-      ]
+      "evidence": ["turn-limits", "collective-types", "config-defaults", "budget-ledger", "collective-ops", "collective-record", "template-params"]
     },
     "stateMachine": {
       "title": "The TaskStage state machine: Waiting is not the end",
@@ -1844,7 +1827,7 @@ const en: SiteCopy = {
     "vocabulary": {
       "title": "23 event kinds, still one ledger",
       "body": "The enum still has 23 event kinds. `ControlRecord` is the AgentV2 control envelope: its changes can be TurnRootStarted, SpawnCommitted … TaskResultDelivered, or CreateTeam, PostTeamMessage, CastTeamVote, AcquireWorkspaceWriteLease, and so on. AgentV2 adds no EventKind.",
-      "note": "Source: the `EventKind` enum at baseline 8b496b5. ContentItem has more variants than event kinds; legacy TurnLifecycle / TaskLifecycle remain readable, but a new AgentV2 Turn does not write them.",
+      "note": "Source: the `EventKind` enum at baseline c30a49a. ContentItem has more variants than event kinds; legacy TurnLifecycle / TaskLifecycle remain readable, but a new AgentV2 Turn does not write them.",
       "evidence": [
         "event-kinds"
       ]
@@ -1909,14 +1892,10 @@ const en: SiteCopy = {
         },
         {
           "number": "03",
-          "title": "Agent capability and frozen policy",
-          "body": "`AgentDefinition` instructions / tools / collaboration upper bounds freeze into InstancePolicy first; `effective_policy` then intersects with the parent TaskPolicy and TurnGate. The full TaskPolicy is persisted on the TaskStage and is never recomputed on resume.",
-          "limit": "Not an OS permission domain; no per-agent file, network, or credential space. Old `AgentDefinition.model` is still unused; AgentV2 per-role routing exists only through `model_binding` / `model_cards`.",
-          "evidence": [
-            "effective-policy",
-            "turn-gate",
-            "agent-registry"
-          ]
+          "title": "Agent templates, capability, and frozen policy",
+          "body": "`AgentDefinition` instructions / tools / collaboration upper bounds / budget defaults / model_binding / parameter schema all belong to a host template; built-in assistant / researcher / reviewer and `agent.agents.<role>` compile from the same catalog. In AgentV2 a model may only choose a `template_id` authorized by frozen `spawn_targets` and supply values for its closed parameters; parameters render only as a data block after host instructions and cannot affect policy. Template upper bounds freeze into InstancePolicy first, then `effective_policy` intersects with parent TaskPolicy and TurnGate; TaskStage stores the full TaskPolicy and resume never recomputes it. A child also freezes template id / version / effective params / rendered instructions, and recovery never consults the catalog again.",
+          "limit": "Not an OS permission domain; template parameters are untrusted model data, shape-checked but never permissions, and cannot name tools, targets, budgets, or models. No per-agent file / network / credential space; old `AgentDefinition.model` is still unused; the catalog comes only from host code and config, never workspace files; edits should bump the version and never change an already frozen child.",
+          "evidence": ["effective-policy", "turn-gate", "agent-registry", "template-catalog", "template-resolution", "template-authorization", "agent-template-binding", "template-adr"]
         },
         {
           "number": "04",
@@ -1989,7 +1968,7 @@ const en: SiteCopy = {
     },
     "control": {
       "title": "Control plane is not a catalog tool",
-      "body": "The model can see these tools too, but they either commit domain events or return a TaskOutcome to StepExecutor. They create no ToolInvoker / ToolExecution record. AgentV1's `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` execution paths are gone; AgentV2's `form_team` is the only dispatch entry, while `spawn_agent` / `invite_agent` / `wait_for_team` / `ack_messages` / `finish_task` remain for parsing and replay but are not offered to the model. The `ControlPlaneTool` enum has 21 variants; that does not mean all 21 are model-visible.",
+      "body": "The model can see these tools too, but they either commit domain events or return a TaskOutcome to StepExecutor. They create no ToolInvoker / ToolExecution record. AgentV1's `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` execution paths are gone; AgentV2's `form_team` is the only dispatch entry, while `spawn_agent` / `invite_agent` / `wait_for_team` / `ack_messages` / `finish_task` remain for parsing and replay but are not offered to the model. The `ControlPlaneTool` enum has 21 variants; that does not mean all 21 are model-visible. `form_team` members select a host template with `template_id` (legacy `agent_id` is an alias) and may carry the template's declared `params`; the tool schema lists only templates authorized by the parent policy, with their parameter schemas.",
       "groups": [
         {
           "label": "AgentV2 dispatch",
@@ -2038,8 +2017,8 @@ const en: SiteCopy = {
           ]
         }
       ],
-      "note": "Control-plane visibility depends on AgentV2, Task kind, mode, tool set, TeamPolicy, and capability. Discussion / blackboard schemas enter only when the task asks for them, worker tools are role-scoped, and `form_team` is the only current dispatch entry.",
-      "evidence": ["control-plane", "effective-policy", "collective-types", "agent-v1-removal"]
+      "note": "Control-plane visibility depends on AgentV2, Task kind, mode, tool set, TeamPolicy, and capability. Discussion / blackboard schemas enter only when the task asks for them, worker tools are role-scoped, and `form_team` is the only current dispatch entry; available templates and parameter schemas come from the frozen `spawn_targets`.",
+      "evidence": ["control-plane", "effective-policy", "collective-types", "agent-v1-removal", "form-team", "form-team-template", "template-catalog", "template-authorization"]
     },
     "approval": {
       "title": "Approval is driven by events",
@@ -2246,7 +2225,7 @@ const en: SiteCopy = {
         {
           label: "Unit / state machine",
           title: "Values, transitions, protocols",
-          body: "Inline tests cover transition matrices, claim, writer/cache, replay/normalize, context builder, SSE, approval, plus the control reducer / journal, AgentV2 collective reducer, budget ledger, and policy intersection.",
+          body: "Inline tests cover transition matrices, claim, writer/cache, replay/normalize, context builder, SSE, approval, host-template parameter validation and version freezing, plus the control reducer / journal, AgentV2 collective reducer, budget ledger, and policy intersection.",
         },
         {
           label: "Integration / interface",
@@ -2274,7 +2253,7 @@ const en: SiteCopy = {
           body: "workspace_dependencies checks allowed crate edges and production acyclicity; provider_isolation is a bounded source scan. They cannot prove every public API boundary.",
         },
       ],
-      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model", "collective-record", "frozen-baseline"],
+      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model", "collective-record", "frozen-baseline", "template-catalog"],
     },
     formal: {
       title: "Six bounded models",
@@ -2351,7 +2330,7 @@ const en: SiteCopy = {
       "items": [
         {
           "label": "README",
-          "body": "Build, configuration, /setting, the AgentV2 default profile, model binding, and security contracts."
+          "body": "Build, configuration, /setting, the AgentV2 default profile, host templates, model binding, and security contracts."
         },
         {
           "label": "Current Architecture",
@@ -2378,6 +2357,10 @@ const en: SiteCopy = {
           "body": "AgentV1 removal, feature-gate deletion, old-AgentV1 incompatibility, and rollback requirements."
         },
         {
+          "label": "ADR 0010 · Controlled agent templates",
+          "body": "Host-owned versioned role templates, closed parameters, built-in reviewer, and frozen child policies."
+        },
+        {
           "label": "Frozen baseline evaluation",
           "body": "Outcome-only tasks, sealed experiments, paired reports, and fixed B0; neither the certified B0 nor the same-commit direct arm is provisioned, so value / ablation comparisons fail closed."
         },
@@ -2394,7 +2377,7 @@ const en: SiteCopy = {
           "body": "An earlier round of review, fixes, and residual issues."
         },
         {
-          "label": "Source at 8b496b5",
+          "label": "Source at c30a49a",
           "body": "The full Rust code and tests at the pinned commit."
         }
       ]

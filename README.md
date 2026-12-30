@@ -3,21 +3,23 @@
 An independent, interactive source reading of
 [`s1line1/agent-claude-code-rust`](https://github.com/s1line1/agent-claude-code-rust).
 It explains the runtime as the code actually implements it: deterministic
-control-record reduction, the AgentV2 TeamDriver, WorkScope-scoped TaskStage
-collaboration through `form_team`, thread-scoped context, durable tool
+control-record reduction, the AgentV2 TeamDriver, host-owned versioned role
+templates, WorkScope-scoped TaskStage collaboration through `form_team`, thread-scoped context, durable tool
 approval, explicit recovery, context compaction, the Plan → Review → Execute
 gate, and collective protocols (teams, messages, discussions, blackboard,
 write lease, model bindings, and cost controls). It also separates the
 default and only writable AgentV2 profile from the read-only legacy Session
 path, and records that AgentV1, its feature gates, and its old Sessions are
-removed.
+removed. Agent roles compile from a host-owned versioned template catalog;
+models may select only authorized templates and fill closed parameters, and
+children freeze the resolved instructions and policy.
 
 Built with **React 19 + TypeScript + Vite**, Tailwind CSS 4, Radix primitives,
 React Flow, and Mermaid. The site is static, bilingual (Chinese / English),
 and has a light / dark theme. It has no backend, analytics, or runtime network
 requests; fonts are self-hosted.
 
-The scan is pinned to `agent-claude-code-rust@8b496b524f1602ffcdb1a53b58b9b230f08ac58f`
+The scan is pinned to `agent-claude-code-rust@c30a49a0ce11733860ef987ae31e5c4181ddcc82`
 (2026-12-30). The page is a guided reading, not official documentation and
 not a substitute for the source. The source repository is private, so the
 rendered site does not link to it; source paths remain as local reading clues.
