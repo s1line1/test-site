@@ -92,11 +92,11 @@
   {
     "id": "agent-registry",
     "path": "crates/agent-runtime/src/agent/registry.rs",
-    "line": 47,
-    "symbol": "AgentRegistry::builtin",
+    "line": 366,
+    "symbol": "builtin_templates",
     "label": {
-      "zh": "assistant 与 researcher 静态定义",
-      "en": "Static assistant and researcher definitions"
+      "zh": "内置宿主模板：assistant / researcher / reviewer",
+      "en": "Built-in host templates: assistant / researcher / reviewer"
     }
   },
   {
@@ -372,7 +372,7 @@
   {
     "id": "plan-progress",
     "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 4202,
+    "line": 4222,
     "symbol": "act_plan_progress",
     "label": {
       "zh": "completed 条目必须引用证据",
@@ -382,7 +382,7 @@
   {
     "id": "config-defaults",
     "path": "crates/agent-platform/src/config/model.rs",
-    "line": 120,
+    "line": 125,
     "symbol": "AgentConfig::default",
     "label": {
       "zh": "默认步数、预算与摘要阈值",
@@ -412,7 +412,7 @@
   {
     "id": "llm-stream",
     "path": "crates/agent-runtime/src/app/step_executor.rs",
-    "line": 1564,
+    "line": 1568,
     "symbol": "complete_stream",
     "label": {
       "zh": "有 UI sink 时走流式请求",
@@ -702,7 +702,7 @@
   {
     "id": "context-materialized",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1128,
+    "line": 1135,
     "symbol": "ContextMaterializedItem",
     "label": {
       "zh": "ContextMaterialized 边界材料",
@@ -712,7 +712,7 @@
   {
     "id": "spawn-committed",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1192,
+    "line": 1199,
     "symbol": "SpawnCommitted",
     "label": {
       "zh": "SpawnCommitted 控制变更",
@@ -722,7 +722,7 @@
   {
     "id": "handoff-committed",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1208,
+    "line": 1215,
     "symbol": "HandoffCommitted",
     "label": {
       "zh": "HandoffCommitted 控制变更",
@@ -732,7 +732,7 @@
   {
     "id": "task-result-delivered",
     "path": "crates/agent-contracts/src/execution/multi_agent.rs",
-    "line": 1222,
+    "line": 1229,
     "symbol": "TaskResultDelivered",
     "label": {
       "zh": "TaskResultDelivered 一次性交付",
@@ -762,7 +762,7 @@
   {
     "id": "effective-policy",
     "path": "crates/agent-contracts/src/execution/policy.rs",
-    "line": 320,
+    "line": 324,
     "symbol": "effective_policy",
     "label": {
       "zh": "effective_policy 统一求交",
@@ -772,7 +772,7 @@
   {
     "id": "turn-gate",
     "path": "crates/agent-contracts/src/execution/policy.rs",
-    "line": 133,
+    "line": 135,
     "symbol": "TurnGate",
     "label": {
       "zh": "TurnGate 冻结的 Turn 级门禁",
@@ -862,7 +862,7 @@
   {
     "id": "team-driver",
     "path": "crates/agent-app/src/app/turn_service/collective.rs",
-    "line": 2223,
+    "line": 2225,
     "symbol": "TeamDriver",
     "label": {
       "zh": "TeamDriver：AgentV2 并发驱动",
@@ -1042,7 +1042,7 @@
   {
     "id": "agent-v2-wait",
     "path": "crates/agent-app/src/app/turn_service/collective.rs",
-    "line": 2917,
+    "line": 2921,
     "symbol": "TeamDriver::start_wait",
     "label": {
       "zh": "AgentV2 wait：把 TaskStage 置为持久 Waiting",
@@ -1052,7 +1052,7 @@
   {
     "id": "agent-v2-resume",
     "path": "crates/agent-app/src/app/turn_service/collective.rs",
-    "line": 5083,
+    "line": 5103,
     "symbol": "resume_agent_v2",
     "label": {
       "zh": "AgentV2 resume：恢复等待中的 Team",
@@ -1062,7 +1062,7 @@
   {
     "id": "form-team",
     "path": "crates/agent-runtime/src/app/step_executor/control_plane.rs",
-    "line": 866,
+    "line": 905,
     "symbol": "form_team_definition",
     "label": {
       "zh": "form_team：唯一 worker 派工入口",
@@ -1072,8 +1072,8 @@
   {
     "id": "form-team-completion",
     "path": "crates/agent-runtime/src/app/step_executor/control_plane.rs",
-    "line": 855,
-    "symbol": "completion schema",
+    "line": 931,
+    "symbol": "form_team completion",
     "label": {
       "zh": "form_team completion：reply / read_result / write_result",
       "en": "form_team completion: reply / read_result / write_result"
@@ -1097,6 +1097,96 @@
     "label": {
       "zh": "冻结基线重算：2026-12-30 口径",
       "en": "Frozen-baseline reanalysis: 2026-12-30 reading"
+    }
+  },
+  {
+    "id": "agent-template-binding",
+    "path": "crates/agent-contracts/src/execution/template.rs",
+    "line": 24,
+    "symbol": "AgentTemplateBinding",
+    "label": {
+      "zh": "AgentTemplateBinding：模板 id / 版本 / 有效参数冻结进策略",
+      "en": "AgentTemplateBinding: template id / version / effective params frozen in policy"
+    }
+  },
+  {
+    "id": "template-catalog",
+    "path": "crates/agent-runtime/src/agent/template.rs",
+    "line": 99,
+    "symbol": "AgentTemplateCatalog",
+    "label": {
+      "zh": "AgentTemplateCatalog：宿主拥有的模板目录",
+      "en": "AgentTemplateCatalog: host-owned template catalog"
+    }
+  },
+  {
+    "id": "template-resolution",
+    "path": "crates/agent-runtime/src/agent/template.rs",
+    "line": 251,
+    "symbol": "AgentTemplate::resolve",
+    "label": {
+      "zh": "AgentTemplate::resolve：校验参数并生成 AgentDefinition",
+      "en": "AgentTemplate::resolve: validate params and build AgentDefinition"
+    }
+  },
+  {
+    "id": "template-authorization",
+    "path": "crates/agent-runtime/src/agent/registry.rs",
+    "line": 298,
+    "symbol": "resolve_for_spawn",
+    "label": {
+      "zh": "resolve_for_spawn：由冻结 spawn_targets 授权模板",
+      "en": "resolve_for_spawn: frozen spawn_targets authorize a template"
+    }
+  },
+  {
+    "id": "template-params",
+    "path": "crates/agent-runtime/src/agent/template.rs",
+    "line": 476,
+    "symbol": "bounded_param_map",
+    "label": {
+      "zh": "bounded_param_map：模板参数名与字符串值上限",
+      "en": "bounded_param_map: template parameter name and string bounds"
+    }
+  },
+  {
+    "id": "builtin-reviewer",
+    "path": "crates/agent-runtime/src/agent/registry.rs",
+    "line": 393,
+    "symbol": "reviewer template",
+    "label": {
+      "zh": "内置 reviewer：只读审查，focus / language 参数",
+      "en": "Built-in reviewer: read-only review with focus / language params"
+    }
+  },
+  {
+    "id": "form-team-template",
+    "path": "crates/agent-runtime/src/app/step_executor/control_plane.rs",
+    "line": 925,
+    "symbol": "form_team template_id",
+    "label": {
+      "zh": "form_team：template_id / 兼容 agent_id + params",
+      "en": "form_team: template_id / legacy agent_id + params"
+    }
+  },
+  {
+    "id": "template-config",
+    "path": "crates/agent-platform/src/config/model.rs",
+    "line": 44,
+    "symbol": "AgentProfileConfig.version",
+    "label": {
+      "zh": "agent.agents.<name>.version（默认 1）",
+      "en": "agent.agents.<name>.version (default 1)"
+    }
+  },
+  {
+    "id": "template-adr",
+    "path": "docs/adr/0010-controlled-agent-templates.md",
+    "line": 1,
+    "symbol": "ADR 0010",
+    "label": {
+      "zh": "ADR 0010：宿主拥有的 Agent 模板",
+      "en": "ADR 0010: host-owned agent templates"
     }
   }
 ]

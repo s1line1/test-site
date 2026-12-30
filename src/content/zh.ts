@@ -31,7 +31,7 @@ const zh: SiteCopy = {
     primaryCta: "从一次 Turn 开始",
     traceLabel: "ILLUSTRATIVE TRACE / 01",
     traceTitle: "一次 AgentV2 Turn",
-    traceNote: "示意轨迹；事件名与状态取自 8b496b5 的控制记录与投影，并非一次真实会话的逐行复刻。",
+    traceNote: "示意轨迹；事件名与状态取自 c30a49a 的控制记录与投影，并非一次真实会话的逐行复刻。",
     traceRows: [
       {
         seq: "001",
@@ -129,8 +129,8 @@ const zh: SiteCopy = {
       {
         number: "02",
         title: "Agent 是冻结策略，WorkScope 才承载等待与预算。",
-        body: "新 Session 一律是 `agent_v2`：`AgentInstance` 有身份与 thread，`TaskStage` 是一次执行阶段，`WorkScope` 管等待、交付与预算；Team、Channel、TeamMessage、DiscussionRound / Vote / TeamDecision、Blackboard 与 WorkspaceWriteLease 都进入同一份 v16 JSONL，仍只有一个进程。",
-        evidence: ["agent-v2-default", "agent-v1-removal", "collective-types", "task-stage"],
+        body: "新 Session 一律是 `agent_v2`：`AgentInstance` 有身份与 thread，`TaskStage` 是一次执行阶段，`WorkScope` 管等待、交付与预算；Team、Channel、TeamMessage、DiscussionRound / Vote / TeamDecision、Blackboard 与 WorkspaceWriteLease 都进入同一份 v16 JSONL，仍只有一个进程。角色由宿主拥有的版本化模板解析；模型只能选择经 `spawn_targets` 授权的模板并填封闭参数，不能改工具或权限。",
+        evidence: ["agent-v2-default", "agent-v1-removal", "collective-types", "task-stage", "template-catalog", "template-authorization"],
       },
       {
         number: "03",
@@ -251,7 +251,7 @@ const zh: SiteCopy = {
     },
     snapshot: {
       title: "扫描读数",
-      note: "截至 `8b496b5` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
+      note: "截至 `c30a49a` 的静态词法扫描；包含测试文件，不代表通过数量或质量评分。",
       labels: {
         crates: "生产 crate / testkit",
         rustFiles: "Rust 文件",
@@ -364,11 +364,11 @@ const zh: SiteCopy = {
           evidence: ["jsonl-store", "sqlite-schema", "control-command", "writer-projection"],
         },
         agentdef: {
-          tag: "冻结策略",
-          body: "`AgentDefinition` + `AgentRegistry` 给出 assistant / researcher 的指令、工具上界、预算与协作上界；`agent.agents.<role>` 还能覆盖角色档案，`model_binding` 绑定到可选 ModelRouter。唯一策略交集入口是 `effective_policy`。",
-          owns: ["assistant / researcher 与自定义角色", "工具与预算上界", "冻结 InstancePolicy / TaskPolicy", "角色 model_binding"],
-          boundary: "没有 `Agent` trait，也没有每 Agent 一个 Runner；旧 `AgentDefinition.model` 仍未消费。",
-          evidence: ["agent-registry", "effective-policy", "model-binding"],
+          tag: "宿主模板",
+          body: "`AgentDefinition` 与 `AgentRegistry` 从宿主拥有的版本化模板目录编译角色：内置 assistant / researcher / reviewer 与 `agent.agents.<role>` profile 共用同一目录。配置 profile 可设 `version`（默认 1）；修改角色应升版本。AgentV2 中模型只能选择经冻结 `spawn_targets` 授权的模板（`template_id`，旧 `agent_id` 为兼容别名）并填写封闭参数；参数只是追加到宿主指令后的不可信数据块，不能改工具、目标、预算或模型。`resolve_for_spawn` 在创建子实例前解析为 `AgentDefinition`，再交给 `effective_policy` 求交；模板 id、版本、有效参数、渲染后的指令与完整策略随子实例冻结。",
+          owns: ["assistant / researcher / reviewer 与配置角色", "版本化宿主模板与封闭参数", "工具与预算上界", "冻结 InstancePolicy / TaskPolicy", "角色 model_binding"],
+          boundary: "没有 `Agent` trait，也没有每 Agent 一个 Runner；模型不能创建模板或修改定义、工具、权限；模板目录只来自宿主代码与配置，不从 workspace 文件发现。旧 `AgentDefinition.model` 仍未消费；父级已冻结的 model_binding 优先，模板绑定不能覆盖。",
+          evidence: ["agent-registry", "template-catalog", "template-resolution", "template-authorization", "agent-template-binding", "template-config", "effective-policy", "model-binding"],
         },
         platform: {
           tag: "平台",
@@ -515,8 +515,8 @@ const zh: SiteCopy = {
         },
         "agent-runtime": {
           tag: "执行引擎",
-          body: "AgentDefinition / Registry、ContextBuilder、Summary、SingleAgentRunner、StepExecutor、policies、usage 与 TaskHost 端口。",
-          evidence: ["runner-run", "effective-policy"],
+          body: "AgentDefinition / Registry（宿主模板目录、解析与版本冻结）、ContextBuilder、Summary、SingleAgentRunner、StepExecutor、policies、usage 与 TaskHost 端口。",
+          evidence: ["runner-run", "effective-policy", "template-catalog"],
         },
         "agent-ui": {
           tag: "UI 契约",
@@ -1008,7 +1008,7 @@ const zh: SiteCopy = {
           "label": "form_team · Team",
           "badge": "默认路径",
           "badgeTone": "commit",
-          "summary": "新 Session 一律是 AgentV2。TeamDriver 在一个 Turn 里按 TeamPolicy 并发驱动多个 TaskStage；`form_team` 是当前唯一的 worker 派工入口。",
+          "summary": "新 Session 一律是 AgentV2。TeamDriver 在一个 Turn 里按 TeamPolicy 并发驱动多个 TaskStage；`form_team` 从宿主模板目录选择授权角色（`template_id` + 封闭参数），是当前唯一的 worker 派工入口。",
           "direction": "LR",
           "nodes": [
             {
@@ -1058,21 +1058,9 @@ const zh: SiteCopy = {
               "kind": "data"
             }
           ],
-          "bullets": [
-            "新 Session 一律 `agent_v2`，没有 gate；`/new`、`--new` 与初始 workspace 会话直接创建它，`/new --agent-v2` 只是同义入口。AgentV1、`agent_v1_*` 与 `agent_v2_collective_gate` 字段已删除，残留键被忽略；旧 AgentV1 会话 fail closed，不迁移。",
-            "`TeamDriver` 从持久 DomainState 取可运行 stage，按 TeamPolicy 有界并发（默认 max_members 8、max_concurrent_agents 4、max_rounds 3）。`form_team` 是当前唯一派工入口；`spawn_agent` / `invite_agent` 等只保留解析与回放兼容。",
-            "每条控制变更仍写同一条 ControlRecord 序列：控制单写者与模型调用并发是两件事。Team / Channel / TeamMessage / DiscussionRound / Vote / TeamDecision / Blackboard / WorkspaceWriteLease 都走 reducer。",
-            "写工具先取 team-scoped WorkspaceWriteLease；忙则 stage 进入持久 `Waiting(WorkspaceWriteLease)`，释放或崩溃重开后恢复 pending Approved 调用。"
-          ],
+          "bullets": ["新 Session 一律 `agent_v2`，没有 gate；`/new`、`--new` 与初始 workspace 会话直接创建它，`/new --agent-v2` 只是同义入口。AgentV1、`agent_v1_*` 与 `agent_v2_collective_gate` 字段已删除，残留键被忽略；旧 AgentV1 会话 fail closed，不迁移。", "`TeamDriver` 从持久 DomainState 取可运行 stage，按 TeamPolicy 有界并发（默认 max_members 8、max_concurrent_agents 4、max_rounds 3）。`form_team` 是当前唯一派工入口；`spawn_agent` / `invite_agent` 等只保留解析与回放兼容。", "宿主模板目录内置 assistant / researcher / reviewer，并吸收 `agent.agents` 配置；默认 AgentV2 根 stage 可派工的模板包含这三者（仍受宿主配置与 TeamPolicy 约束）。`form_team` 成员用 `template_id` 选择模板（旧 `agent_id` 兼容），`params` 只能填模板 schema 声明的 bool / enum / 有界 string，最多 8 个、字符串值最多 64 字节。", "内置 `reviewer` 是只读代码审查模板：工具仅 Read、不能委派；`focus` ∈ correctness / concurrency / security / performance（默认 correctness），可选 `language` 是至多 24 字符的标识符。模板选择与参数不能增加工具或权限。", "每条控制变更仍写同一条 ControlRecord 序列：控制单写者与模型调用并发是两件事。Team / Channel / TeamMessage / DiscussionRound / Vote / TeamDecision / Blackboard / WorkspaceWriteLease 都走 reducer。", "写工具先取 team-scoped WorkspaceWriteLease；忙则 stage 进入持久 `Waiting(WorkspaceWriteLease)`，释放或崩溃重开后恢复 pending Approved 调用。"],
           "caveat": "仍是单进程：没有跨进程 / 网络 Agent、MCP/A2A 或常驻 daemon。Phase 6 固定门禁在 2026-12-30 通过（18/18、中位 +0.57%），但 p90 与同质量样本口径仍有差距。",
-          "evidence": [
-            "agent-v2-default",
-            "agent-v1-removal",
-            "collective-types",
-            "team-driver",
-            "write-lease",
-            "collective-ops"
-          ]
+          "evidence": ["agent-v2-default", "agent-v1-removal", "collective-types", "team-driver", "write-lease", "collective-ops", "template-catalog", "template-authorization", "template-params", "builtin-reviewer", "agent-template-binding", "form-team-template"]
         },
         {
           "id": "completion",
@@ -1389,26 +1377,23 @@ const zh: SiteCopy = {
         },
         {
           "kind": "Worker",
-          "rule": "`form_team` 的目标 definition 冻结后与父 TaskPolicy 求交；TeamPolicy 再限制成员、并发与能力。"
+          "rule": "`form_team` 选择经父 `spawn_targets` 授权的宿主模板并校验参数；模板上界 ∩ 父 TaskPolicy ∩ TurnGate，预算与限制取最小值。"
         },
         {
           "kind": "TeamPolicy",
           "rule": "限制成员 / 并发 / 轮次 / 消息 / 写租约 / 讨论与黑板工具；不放大策略。"
         },
         {
+          "kind": "Template",
+          "rule": "宿主模板拥有 instructions / 工具上界 / 目标 / 预算默认 / model_binding / 参数 schema；模型只选 template id 与声明内的 bool / string 参数，不能改策略。"
+        },
+        {
           "kind": "Model binding",
-          "rule": "per-role `model_binding` 冻结进策略快照；未绑定角色仍用全局 transport。"
+          "rule": "父级已冻结的 model_binding 优先于模板绑定，模板不能覆盖父级；没有绑定时仍用全局 transport。"
         }
       ],
-      "caveat": "TurnGate 与 TeamPolicy 都不是 per-call 授权；审批仍由 ToolCatalog 与持久决定状态机判定。AgentV1 的 `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` 执行路径与 `agent_v1_*` gate 已删除；`spawn_agent` 等只保留解析 / 回放兼容。",
-      "evidence": [
-        "effective-policy",
-        "agent-registry",
-        "control-plane",
-        "collective-types",
-        "model-binding",
-        "turn-gate"
-      ]
+      "caveat": "模板选择与参数不会授予额外能力；TurnGate 与 TeamPolicy 也都不是 per-call 授权；审批仍由 ToolCatalog 与持久决定状态机判定。AgentV1 的 `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` 执行路径与 `agent_v1_*` gate 已删除；`spawn_agent` 等只保留解析 / 回放兼容。",
+      "evidence": ["effective-policy", "agent-registry", "template-catalog", "template-resolution", "template-authorization", "agent-template-binding", "control-plane", "collective-types", "model-binding", "turn-gate"]
     },
     "limits": {
       "title": "上限属于整个 Turn，或一次 stage",
@@ -1447,17 +1432,15 @@ const zh: SiteCopy = {
           "value": "4",
           "label": "max_inflight_per_model",
           "note": "同 provider/model 的并发请求上限"
+        },
+        {
+          "value": "≤8 / ≤64B",
+          "label": "模板参数 / 字符串值",
+          "note": "封闭 schema；bool / enum / 有界 string"
         }
       ],
       "note": "这些上限随 TurnLimits / TeamPolicy 冻结在 Turn；预算、步数与 deadline 走 WorkScope 的 BudgetLedger / TaskPolicy。TurnLimits 仍保留 max_handoffs = 4，但当前 AgentV2 没有 handoff 新执行路径。",
-      "evidence": [
-        "turn-limits",
-        "collective-types",
-        "config-defaults",
-        "budget-ledger",
-        "collective-ops",
-        "collective-record"
-      ]
+      "evidence": ["turn-limits", "collective-types", "config-defaults", "budget-ledger", "collective-ops", "collective-record", "template-params"]
     },
     "stateMachine": {
       "title": "TaskStage 状态机：Waiting 不是结束",
@@ -1856,7 +1839,7 @@ const zh: SiteCopy = {
     "vocabulary": {
       "title": "23 种事件，仍在同一本账",
       "body": "枚举仍是 23 种事件；`ControlRecord` 是 AgentV2 的控制信封，其 changes 可以是 TurnRootStarted、SpawnCommitted … TaskResultDelivered，也可以是 CreateTeam、PostTeamMessage、CastTeamVote、AcquireWorkspaceWriteLease 等。AgentV2 没有新增 EventKind。",
-      "note": "Source: `EventKind` enum at baseline 8b496b5. ContentItem 的变体比事件类型更多；旧 TurnLifecycle / TaskLifecycle 仍可读，但新 AgentV2 Turn 不写它们。",
+      "note": "Source: `EventKind` enum at baseline c30a49a. ContentItem 的变体比事件类型更多；旧 TurnLifecycle / TaskLifecycle 仍可读，但新 AgentV2 Turn 不写它们。",
       "evidence": [
         "event-kinds"
       ]
@@ -1921,14 +1904,10 @@ const zh: SiteCopy = {
         },
         {
           "number": "03",
-          "title": "Agent 能力与冻结 policy",
-          "body": "`AgentDefinition` 的 instructions / tools / 协作上界先冻结为 InstancePolicy，再由 `effective_policy` 与父 TaskPolicy、TurnGate 求交。落在 TaskStage 上的是完整 TaskPolicy，resume 不会重算。",
-          "limit": "不是独立 OS 权限域；没有 per-agent 文件、网络或凭据空间。旧 `AgentDefinition.model` 仍未消费；AgentV2 的 per-role 路由只通过 `model_binding` / `model_cards` 配置。",
-          "evidence": [
-            "effective-policy",
-            "turn-gate",
-            "agent-registry"
-          ]
+          "title": "Agent 模板、能力与冻结 policy",
+          "body": "`AgentDefinition` 的 instructions / tools / 协作上界 / 预算默认值 / model_binding / 参数 schema 都属于宿主模板；内置 assistant / researcher / reviewer 与 `agent.agents.<role>` 都从同一目录编译。AgentV2 中模型只能选择经冻结 `spawn_targets` 授权的 `template_id` 并填写封闭参数；参数只作为数据块渲染进宿主指令，不能影响策略。模板上界先冻结为 InstancePolicy，再由 `effective_policy` 与父 TaskPolicy、TurnGate 求交；TaskStage 保存完整 TaskPolicy，resume 不会重算。子实例还冻结模板 id / 版本 / 有效参数 / 渲染后的指令，恢复时不再查询目录。",
+          "limit": "不是独立 OS 权限域；模板参数是模型提供的不可信数据，校验只限制形状，不是权限；不能指定工具、目标、预算或模型。没有 per-agent 文件 / 网络 / 凭据空间；旧 `AgentDefinition.model` 仍未消费；模板目录只来自宿主代码与配置，不从 workspace 文件发现；修改应升版本且不影响已冻结子实例。",
+          "evidence": ["effective-policy", "turn-gate", "agent-registry", "template-catalog", "template-resolution", "template-authorization", "agent-template-binding", "template-adr"]
         },
         {
           "number": "04",
@@ -2001,7 +1980,7 @@ const zh: SiteCopy = {
     },
     "control": {
       "title": "控制面不是普通工具",
-      "body": "模型同样能看见这些工具，但它们要么直接提交领域事件，要么让 StepExecutor 返回一个 TaskOutcome。它们不创建 ToolInvoker / ToolExecution 记录。AgentV1 的 `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` 执行路径已删除；AgentV2 的 `form_team` 是唯一派工入口，`spawn_agent` / `invite_agent` / `wait_for_team` / `ack_messages` / `finish_task` 保留解析与回放兼容但不出现在模型工具面。`ControlPlaneTool` 枚举有 21 项，不等于 21 项都对模型可见。",
+      "body": "模型同样能看见这些工具，但它们要么直接提交领域事件，要么让 StepExecutor 返回一个 TaskOutcome。它们不创建 ToolInvoker / ToolExecution 记录。AgentV1 的 `transfer_to_agent` / `run_workflow` / `fork_tasks` / `delegate_task` 执行路径已删除；AgentV2 的 `form_team` 是唯一派工入口，`spawn_agent` / `invite_agent` / `wait_for_team` / `ack_messages` / `finish_task` 保留解析与回放兼容但不出现在模型工具面。`ControlPlaneTool` 枚举有 21 项，不等于 21 项都对模型可见。`form_team` 的成员以 `template_id`（旧 `agent_id` 为兼容别名）选择宿主模板，并可携带模板声明的 `params`；工具 schema 只列出父 policy 授权模板及其参数 schema。",
       "groups": [
         {
           "label": "AgentV2 派工",
@@ -2050,8 +2029,8 @@ const zh: SiteCopy = {
           ]
         }
       ],
-      "note": "控制面是否可见由 AgentV2、Task 类型、模式、工具集、TeamPolicy 与能力共同决定。讨论 / 黑板 schema 只在任务要求时开启，worker 工具面按角色裁剪；`form_team` 是当前唯一派工入口。",
-      "evidence": ["control-plane", "effective-policy", "collective-types", "agent-v1-removal"]
+      "note": "控制面是否可见由 AgentV2、Task 类型、模式、工具集、TeamPolicy 与能力共同决定。讨论 / 黑板 schema 只在任务要求时开启，worker 工具面按角色裁剪；`form_team` 是当前唯一派工入口，可用模板与参数 schema 按冻结 `spawn_targets` 生成。",
+      "evidence": ["control-plane", "effective-policy", "collective-types", "agent-v1-removal", "form-team", "form-team-template", "template-catalog", "template-authorization"]
     },
     "approval": {
       "title": "审批状态机由事件推动",
@@ -2258,7 +2237,7 @@ const zh: SiteCopy = {
         {
           label: "单元 / 状态机",
           title: "值、转换与协议",
-          body: "各 crate 内联测试覆盖状态转换矩阵、claim、writer/cache、replay/normalize、context builder、SSE、approval，以及 control reducer / journal、AgentV2 collective reducer、budget ledger 与 policy 求交。",
+          body: "各 crate 内联测试覆盖状态转换矩阵、claim、writer/cache、replay/normalize、context builder、SSE、approval、宿主模板参数校验与版本冻结，以及 control reducer / journal、AgentV2 collective reducer、budget ledger 与 policy 求交。",
         },
         {
           label: "集成 / 接口",
@@ -2286,7 +2265,7 @@ const zh: SiteCopy = {
           body: "workspace_dependencies 检查允许的 crate 边与生产无环；provider_isolation 做有限源码扫描。它们不能证明所有公共 API 边界。",
         },
       ],
-      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model", "collective-record", "frozen-baseline"],
+      evidence: ["ci-workflow", "workspace-deps-test", "provider-isolation", "tla-model", "collective-record", "frozen-baseline", "template-catalog"],
     },
     formal: {
       title: "六个有限模型",
@@ -2363,7 +2342,7 @@ const zh: SiteCopy = {
       "items": [
         {
           "label": "README",
-          "body": "构建、配置、/setting、AgentV2 默认 profile、模型绑定与安全契约。"
+          "body": "构建、配置、/setting、AgentV2 默认 profile、宿主模板、模型绑定与安全契约。"
         },
         {
           "label": "Current Architecture",
@@ -2390,6 +2369,10 @@ const zh: SiteCopy = {
           "body": "移除 AgentV1、删除功能 gate、旧 AgentV1 会话不兼容与回滚要求。"
         },
         {
+          "label": "ADR 0010 · Controlled agent templates",
+          "body": "宿主拥有的版本化角色模板、封闭参数、内置 reviewer 与冻结子实例策略。"
+        },
+        {
           "label": "Frozen baseline evaluation",
           "body": "outcome-only 任务、封存实验、配对报告与固定 B0；认证 B0 与同提交直答臂均尚未投递，价值 / 消融比较 fail closed。"
         },
@@ -2406,7 +2389,7 @@ const zh: SiteCopy = {
           "body": "较早一轮审查、修复与残余问题。"
         },
         {
-          "label": "Source at 8b496b5",
+          "label": "Source at c30a49a",
           "body": "固定 commit 上的完整 Rust 代码与测试。"
         }
       ]
